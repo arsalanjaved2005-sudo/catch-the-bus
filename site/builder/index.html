@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f3ee">
+<title>Slide Builder · Your idea, brought to life</title>
+<meta name="description" content="Build a working app the way you build slides. Explain each part in plain words and it comes to life on the slide.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../vendor/leaflet.css">
+<link rel="stylesheet" href="builder.css">
+</head>
+<body>
+
+<!-- Start: pick a blank starting slide -->
+<section id="start" class="start" aria-labelledby="startTitle">
+  <div class="startInner">
+    <p class="brand"><span class="spark" aria-hidden="true"></span> Slide Builder <span class="pill">Preview</span></p>
+    <h1 id="startTitle">Your idea,<br>brought to life.</h1>
+    <p class="lede">Build a working app the way you build slides. You explain each part in plain words, and that part of the slide starts working. One piece at a time.</p>
+
+    <label class="field">
+      <span>What's your idea? <em>One sentence is plenty.</em></span>
+      <input id="idea" maxlength="140" placeholder="e.g. A game where you guess which bus is which" autocomplete="off">
+    </label>
+
+    <p class="pickLabel">Pick a blank starting slide</p>
+    <div class="picks" role="radiogroup" aria-label="Starting slide style">
+      <button class="pick" role="radio" aria-checked="true" data-theme="serious">
+        <div class="mini theme-serious"><div class="miniTitle"></div><div class="miniLine"></div><div class="miniLine short"></div></div>
+        <b>Serious</b><span>Clean and calm. For apps that solve a real problem.</span>
+      </button>
+      <button class="pick" role="radio" aria-checked="false" data-theme="goofy">
+        <div class="mini theme-goofy"><i class="blob a"></i><i class="blob b"></i><i class="blob c"></i><div class="miniTitle"></div><div class="miniLine"></div></div>
+        <b>Goofy</b><span>Bouncy and bright. For games and fun ideas.</span>
+      </button>
+    </div>
+    <p id="pickHint" class="hint"></p>
+
+    <div class="startActions">
+      <button id="bNew" class="primary big">Start with a blank slide</button>
+      <button id="bResume" class="ghost big" hidden>Continue my last project</button>
+    </div>
+  </div>
+</section>
+
+<!-- Editor -->
+<div id="app" class="app" hidden>
+  <header class="top">
+    <button id="bHome" class="iconBtn" aria-label="Back to start" title="Back to start"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <input id="projName" class="projName" aria-label="Project name" maxlength="40">
+    <span id="saved" class="saved" aria-live="polite"></span>
+    <div class="topRight">
+      <button id="bUndo" class="iconBtn" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="addWrap">
+        <button id="bAdd" class="ghost" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Add</span></button>
+        <div id="addMenu" class="menu" hidden></div>
+      </div>
+      <button id="bPresent" class="primary"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Present</span></button>
+    </div>
+  </header>
+
+  <nav id="rail" class="rail" aria-label="Slides"></nav>
+
+  <main class="stage" id="stageWrap">
+    <div class="slideBar">
+      <span id="slideNum" class="slideNum"></span>
+      <input id="slideTitle" class="slideTitle" aria-label="Slide name" maxlength="30">
+    </div>
+    <div class="canvasFit"><div id="canvas" class="slide"></div></div>
+  </main>
+
+  <aside class="chat" aria-label="Build by talking">
+    <div class="chatHead">
+      <b>Build by talking</b>
+      <button id="bChatToggle" class="link small" aria-expanded="true">Hide</button>
+    </div>
+    <div id="msgs" class="msgs" aria-live="polite"></div>
+    <div id="chips" class="chips"></div>
+    <form id="ask" class="ask" autocomplete="off">
+      <input id="askInput" placeholder="What should this part do?" aria-label="Tell the builder what to add or change" enterkeyhint="send">
+      <button class="primary" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </form>
+    <p class="honest">Preview: I understand simple phrases for now, not everything you type. Full AI understanding is the next step.</p>
+  </aside>
+</div>
+
+<!-- Present mode -->
+<div id="present" class="present" hidden>
+  <div class="presentBar">
+    <button id="pBack" class="pBtn" hidden><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span></button>
+    <span class="spacer"></span>
+    <button id="pExit" class="pBtn">Exit</button>
+  </div>
+  <div class="presentFit"><div id="pCanvas" class="slide"></div></div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<input id="filePick" type="file" accept="image/*" hidden>
+
+<script src="../vendor/leaflet.js"></script>
+<script src="builder.js"></script>
+</body>
+</html>
