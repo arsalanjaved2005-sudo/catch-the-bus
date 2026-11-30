@@ -1,0 +1,58 @@
+name: Refresh buses and publish
+
+# Every run grabs the latest King County Metro bus positions and republishes the site.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/5 * * * *"   # GitHub runs these every 5-15 minutes in practice
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install gtfs-realtime-bindings==3.0.0
+
+      # The schedule zip changes a few times a year; keep a copy for a week at a time.
+      - id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: gtfs.zip
+          key: kcm-gtfs-${{ steps.week.outputs.week }}
+
+      - name: Download Metro schedule (GTFS)
+        run: |
+          if [ ! -s gtfs.zip ]; then
+            curl -fsSL --retry 3 -o gtfs.zip https://metro.kingcounty.gov/GTFS/google_transit.zip
+          fi
+          unzip -l gtfs.zip | grep -E "routes.txt|trips.txt|stops.txt"
+
+      - name: Build live bus data
+        run: python scripts/build_data.py --static gtfs.zip --out site/data.json
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
