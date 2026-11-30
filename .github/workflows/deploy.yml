@@ -50,6 +50,12 @@ jobs:
       - name: Build live bus data
         run: python scripts/build_data.py --static gtfs.zip --out site/data.json
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: data
+          path: site/data.json
+          retention-days: 1
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
