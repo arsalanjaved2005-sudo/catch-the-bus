@@ -30,6 +30,7 @@
     <span id="saved" class="saved" aria-live="polite"></span>
     <div class="topRight">
       <button id="bUndo" class="iconBtn" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="bShare" class="ghost"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2z" fill="currentColor"/></svg><span>Share</span></button>
       <button id="bPreview" class="primary"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Try my app</span></button>
     </div>
   </header>
@@ -40,19 +41,27 @@
     <div class="phone" id="phoneFrame"><div id="screen" class="screen"></div></div>
   </main>
 
-  <aside class="chat" aria-label="Build by talking">
-    <div class="chatHead">
-      <b>Your helper</b>
-      <button id="bChatToggle" class="link small" aria-expanded="true">Hide</button>
+  <aside class="side" aria-label="Tools">
+    <div class="tabs" role="tablist">
+      <button class="sTab" role="tab" data-tab="add" aria-selected="true"><span class="e">➕</span><span>Add</span></button>
+      <button class="sTab" role="tab" data-tab="look" aria-selected="false"><span class="e">🎨</span><span>Look</span></button>
+      <button class="sTab" role="tab" data-tab="help" aria-selected="false"><span class="e">💬</span><span>Help</span><b id="helpBadge" class="badge" hidden></b></button>
     </div>
-    <ol id="steps" class="steps" aria-label="Your steps"></ol>
-    <div id="msgs" class="msgs" aria-live="polite"></div>
-    <div id="chips" class="chips"></div>
-    <form id="ask" class="ask" autocomplete="off">
-      <input id="askInput" placeholder="Tell me what to add or change" aria-label="Tell the builder what to add or change" enterkeyhint="send">
-      <button class="primary" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </form>
-    <p class="honest">I'm a simple helper for now. I know lots of words, but not all of them yet.</p>
+    <div class="panel" id="pAdd" data-panel="add"><p class="pHint">Tap a box to put it in your app.</p><div id="addGrid" class="addGrid"></div></div>
+    <div class="panel" id="pLook" data-panel="look" hidden>
+      <p class="pLabel">Style</p><div id="styleRow" class="styleRow"></div>
+      <p class="pLabel">Colours</p><div id="palRow" class="palRow"></div>
+    </div>
+    <div class="panel chat" id="pHelp" data-panel="help" hidden>
+      <ol id="steps" class="steps" aria-label="Your steps"></ol>
+      <div id="msgs" class="msgs" aria-live="polite"></div>
+      <div id="chips" class="chips"></div>
+      <form id="ask" class="ask" autocomplete="off">
+        <input id="askInput" placeholder="Ask me, or tell me what to add" aria-label="Ask the helper" enterkeyhint="send">
+        <button class="primary" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </form>
+      <p class="honest">I'm a simple helper for now. I know lots of words, but not all of them yet.</p>
+    </div>
   </aside>
 </div>
 
@@ -62,10 +71,23 @@
   <div class="phone"><div id="pScreen" class="screen"></div></div>
 </div>
 
+<!-- Share: link + QR code -->
+<div id="share" class="modalWrap" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+    <button id="shClose" class="iconBtn mClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <h2 id="shareTitle">Share your app</h2>
+    <p class="say">Anyone can scan this with their phone camera to open your app.</p>
+    <div id="qrBox" class="qrBox"></div>
+    <div class="linkRow"><input id="shLink" readonly aria-label="Link to your app"><button id="shCopy" class="primary">Copy</button></div>
+    <p id="shNote" class="shNote"></p>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" hidden></div>
 <input id="filePick" type="file" accept="image/*" hidden>
 
 <script src="../vendor/leaflet.js"></script>
+<script src="../vendor/qrcode.js"></script>
 <script src="builder.js"></script>
 </body>
 </html>

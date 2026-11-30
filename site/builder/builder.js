@@ -8,7 +8,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const coarse = matchMedia('(pointer:coarse)').matches;
 const TAP = coarse ? 'Tap' : 'Click';
-const KEY = 'sb-app-v2';
+const KEY = 'sb-apps-v3', OLDKEY = 'sb-app-v2';
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -20,8 +20,8 @@ const ICON = {
   home: '<svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   dot: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
 };
-const NAME = { empty: 'Empty box', hero: 'Title', text: 'Text', map: 'Map', list: 'Bus list', quiz: 'Guess game', timer: 'Timer', score: 'Score', stat: 'Live count', button: 'Button', image: 'Photo' };
-const CARD = new Set(['map', 'list', 'quiz', 'timer', 'score', 'stat', 'image', 'hero']);
+const NAME = { empty: 'Empty box', hero: 'Title', card: 'Info card', check: 'Checklist', poll: 'Vote', sticker: 'Sticker', space: 'Space', text: 'Text', map: 'Map', list: 'Bus list', quiz: 'Guess game', timer: 'Timer', score: 'Score', stat: 'Live count', button: 'Button', image: 'Photo' };
+const CARD = new Set(['map', 'list', 'quiz', 'timer', 'score', 'stat', 'image', 'hero', 'card', 'check', 'poll']);
 
 // ---------- Project state ----------
 let state = null, sel = null, undoStack = [];
@@ -37,12 +37,18 @@ let saveT = null;
 function save(now) {
   clearTimeout(saveT);
   const go = () => {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); $('saved').textContent = 'Saved on this device'; }
+    if (shared) return;
+    try { const all = allApps(); state.id = state.id || uid(); state.at = Date.now(); all[state.id] = state; localStorage.setItem(KEY, JSON.stringify(all)); $('saved').textContent = 'Saved on this device'; }
     catch { $('saved').textContent = 'Not saved: too big'; toast('This app is too big to save on this device. Try a smaller photo.'); }
   };
   now ? go() : (saveT = setTimeout(go, 300));
 }
-function loadSaved() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 2 ? s : null; } catch { return null; } }
+function allApps() {
+  let all = {}; try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  try { const old = JSON.parse(localStorage.getItem(OLDKEY)); if (old && old.v === 2) { old.id = old.id || uid(); all[old.id] = old; localStorage.setItem(KEY, JSON.stringify(all)); localStorage.removeItem(OLDKEY); } } catch {}
+  return all;
+}
+const recentApps = () => Object.values(allApps()).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 4);
 function checkpoint() { undoStack.push(JSON.stringify(state)); if (undoStack.length > 60) undoStack.shift(); }
 function undo() {
   if (!undoStack.length) { toast('Nothing to undo yet.'); return false; }
@@ -85,6 +91,17 @@ const HEIGHTS = [180, 240, 300, 380, 460];
 const busIcon = (bus, x, on) => {
   const h = Math.round(22 * (x.busSize || 1)), label = h >= 16, w = label ? Math.max(h, Math.round(bus.route.length * h * .42 + h * .6)) : h, c = x.busColor || '#ffd23f';
   return L.divIcon({ className: '', iconSize: [w, h], iconAnchor: [w / 2, h / 2], html: `<div class="busDot${on ? ' on' : ''}" style="--bc:${esc(c)};color:${textOn(c)};font-size:${Math.round(h * .5)}px">${label ? esc(bus.route) : ''}</div>` });
+};
+
+// ---------- Colour themes ----------
+const PALVARS = ['--accent', '--sBg', '--card', '--sInk', '--sDim', '--hBg', '--hInk', '--cLine'];
+const PALS = {
+  classic: { name: 'Classic', sw: ['#2f5bea', '#ff5d8f', '#ffd166'] },
+  ocean: { name: 'Ocean', sw: ['#0077b6', '#90e0ef', '#eaf6fb'], '--accent': '#0077b6', '--sBg': '#eaf6fb', '--hBg': '#0077b6', '--hInk': '#fff' },
+  forest: { name: 'Forest', sw: ['#2d6a4f', '#95d5b2', '#eef6f0'], '--accent': '#2d6a4f', '--sBg': '#eef6f0', '--hBg': '#2d6a4f', '--hInk': '#fff' },
+  candy: { name: 'Candy', sw: ['#ff5d8f', '#c77dff', '#fff0f6'], '--accent': '#d6336c', '--sBg': '#fff0f6', '--hBg': '#c77dff', '--hInk': '#fff' },
+  sunset: { name: 'Sunset', sw: ['#f77f00', '#ffba08', '#fff3e6'], '--accent': '#e85d04', '--sBg': '#fff3e6', '--hBg': '#f77f00', '--hInk': '#fff' },
+  night: { name: 'Night', sw: ['#10131c', '#8b5cf6', '#1b2030'], '--accent': '#8b5cf6', '--sBg': '#10131c', '--card': '#1b2030', '--sInk': '#f1f3f8', '--sDim': '#a3abc2', '--hBg': '#1b2030', '--hInk': '#fff', '--cLine': '#2c3347' }
 };
 
 // ---------- Section types ----------
@@ -292,6 +309,65 @@ const TYPES = {
       return { update(x) { btn.innerHTML = (x.to === 'back' ? ICON.back : '') + `<span>${esc(x.label || 'Next')}</span>` + (x.to === 'back' ? '' : ICON.arrow); btn.style.setProperty('--bcol', x.color || ''); btn.style.setProperty('--btxt', x.color ? textOn(x.color) : ''); btn.style.setProperty('--sz', x.sz || 1); } };
     }
   },
+  card: {
+    mount(el, x, scr) {
+      el.innerHTML = `<div class="emo"></div><h3 data-ph="${TAP} to write a title"></h3><p data-ph="Write something here"></p>`;
+      const emo = el.querySelector('.emo'), h = el.querySelector('h3'), p = el.querySelector('p');
+      editable(h, x.id, 'title', scr); editable(p, x.id, 'text', scr);
+      return { update(x) { emo.textContent = x.emoji || ''; emo.hidden = !x.emoji; setText(h, x.title); setText(p, x.text); el.classList.toggle('tinted', !!x.color); el.style.setProperty('--bcol', x.color || ''); el.style.setProperty('--btxt', x.color ? textOn(x.color) : ''); } };
+    }
+  },
+  check: {
+    mount(el, x, scr) {
+      el.innerHTML = `<h3 data-ph="${TAP} to name your list"></h3><div class="items"></div><button class="addItem" type="button">＋ Add a thing</button>`;
+      const h = el.querySelector('h3'), items = el.querySelector('.items'), ticked = new Set(); let key = null;
+      editable(h, x.id, 'title', scr);
+      el.querySelector('.addItem').onclick = e => { e.stopPropagation(); const xx = findSec(x.id); checkpoint(); xx.items.push(''); save(); key = null; draw(xx); items.querySelector('.ci:last-child .it').focus(); };
+      const draw = xx => {
+        const k = xx.items.length + scr.mode; if (k === key && items.contains(document.activeElement)) return; key = k;
+        items.innerHTML = xx.items.map((t, i) => `<div class="ci${ticked.has(i) ? ' on' : ''}"><button class="box" type="button" aria-label="Tick"></button><span class="it" data-ph="Something to do">${esc(t)}</span><button class="del" type="button" aria-label="Remove">✕</button></div>`).join('');
+        items.querySelectorAll('.ci').forEach((row, i) => {
+          row.querySelector('.box').onclick = e => { e.stopPropagation(); ticked.has(i) ? ticked.delete(i) : ticked.add(i); row.classList.toggle('on'); markDid('check'); if (ticked.size === xx.items.length && xx.items.length) toast('All done! 🎉'); };
+          const it = row.querySelector('.it');
+          if (scr.mode === 'edit') {
+            it.contentEditable = 'true';
+            it.oninput = () => { const y = findSec(x.id); y.items[i] = it.innerText.trim(); save(); };
+            it.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); el.querySelector('.addItem').click(); } };
+          }
+          row.querySelector('.del').onclick = e => { e.stopPropagation(); const y = findSec(x.id); checkpoint(); y.items.splice(i, 1); ticked.clear(); save(); key = null; draw(y); };
+        });
+      };
+      return { update(xx) { setText(h, xx.title); el.style.setProperty('--bcol', xx.color || ''); draw(xx); } };
+    }
+  },
+  poll: {
+    mount(el, x, scr) {
+      el.innerHTML = `<h3 data-ph="${TAP} to write your question"></h3><div class="opts2"></div><button class="addItem" type="button">＋ Add a choice</button><p class="pollNote">Tap a choice to vote. Votes count on this phone.</p>`;
+      const h = el.querySelector('h3'), box = el.querySelector('.opts2'); let votes = [], mine = -1, key = null;
+      editable(h, x.id, 'question', scr);
+      el.querySelector('.addItem').onclick = e => { e.stopPropagation(); const xx = findSec(x.id); checkpoint(); xx.options.push(''); save(); key = null; draw(xx); box.querySelector('.opt:last-child .ot').focus(); };
+      const bars = () => { const tot = votes.reduce((a, b) => a + b, 0); box.querySelectorAll('.opt').forEach((o, i) => { const pc = tot ? Math.round(votes[i] / tot * 100) : 0; o.querySelector('.fill').style.width = pc + '%'; o.querySelector('.pc').textContent = tot ? `${votes[i]} · ${pc}%` : ''; o.classList.toggle('mine', i === mine); }); };
+      const draw = xx => {
+        while (votes.length < xx.options.length) votes.push(0);
+        const k = xx.options.length + scr.mode; if (k === key && box.contains(document.activeElement)) return; key = k;
+        box.innerHTML = xx.options.map(o => `<div class="opt" role="button" tabindex="0"><span class="fill"></span><span class="ot" data-ph="A choice">${esc(o)}</span><span class="pc"></span></div>`).join('');
+        box.querySelectorAll('.opt').forEach((o, i) => {
+          const ot = o.querySelector('.ot');
+          if (scr.mode === 'edit') { ot.contentEditable = 'true'; ot.oninput = () => { findSec(x.id).options[i] = ot.innerText.trim(); save(); }; ot.onkeydown = e => e.stopPropagation(); ot.onclick = e => e.stopPropagation(); }
+          o.onclick = e => { e.stopPropagation(); votes[i]++; mine = i; bars(); markDid('poll'); };
+        });
+        bars();
+      };
+      return { update(xx) { setText(h, xx.question); el.style.setProperty('--bcol', xx.color || ''); draw(xx); } };
+    }
+  },
+  sticker: {
+    mount(el, x, scr) {
+      el.onclick = () => { el.classList.remove('boing'); void el.offsetWidth; el.classList.add('boing'); markDid('sticker'); };
+      return { update(x) { el.textContent = x.emoji || '⭐'; el.style.setProperty('--sz', x.sz || 1); } };
+    }
+  },
+  space: { mount(el) { el.innerHTML = '<i></i>'; return { update() {} }; } },
   image: {
     mount(el, x, scr) {
       return {
@@ -347,6 +423,7 @@ class Screen {
   refresh() {
     const s = scrById(this.id); if (!s) return;
     this.el.className = `screen t-${state.theme} mode-${this.mode}`;
+    const pal = PALS[state.pal || 'classic'] || {}; for (const v of PALVARS) pal[v] ? this.el.style.setProperty(v, pal[v]) : this.el.style.removeProperty(v);
     this.el.querySelector('.bgfx').innerHTML = state.theme === 'goofy' ? '<i class="blob a"></i><i class="blob b"></i><i class="blob c"></i>' : '';
     const h1 = this.el.querySelector('h1'); if (document.activeElement !== h1) h1.textContent = s.title;
     this.el.querySelector('.back').hidden = !this.hist.length;
@@ -364,6 +441,7 @@ class Screen {
       if (this.body.children[k] !== i.wrap) this.body.insertBefore(i.wrap, this.body.children[k] || null);
       i.wrap.classList.toggle('sel', this.mode === 'edit' && sel === x.id);
       i.update(x); k++;
+      for (const n of i.chrome || []) if (n.parentNode !== i.wrap) i.wrap.append(n); // keep the edit tools if a box redrew itself
     }
     for (const [id, i] of this.inst) if (!seen.has(id)) { i.destroy && i.destroy(); i.wrap.remove(); this.inst.delete(id); }
   }
@@ -374,15 +452,24 @@ class Screen {
     const i = TYPES[x.type].mount(wrap, x, this);
     if (this.mode === 'edit') {
       const tools = document.createElement('div'); tools.className = 'secTools';
-      tools.innerHTML = `<button class="nm" tabindex="-1">${NAME[x.type]}</button><button class="mu" type="button" aria-label="Move up">${ICON.up}</button><button class="md" type="button" aria-label="Move down">${ICON.down}</button><button class="rm" type="button" aria-label="Remove">${ICON.x}</button>`;
+      const canColor = !['quiz', 'list', 'image', 'space', 'empty'].includes(x.type), canSize = !['quiz', 'list', 'space', 'empty', 'check', 'poll', 'card'].includes(x.type);
+      tools.innerHTML = `<button class="nm" tabindex="-1">${NAME[x.type]}</button>${canColor ? `<button class="sw" type="button" aria-label="${x.type === 'sticker' ? 'Change sticker' : 'Colour'}">${x.type === 'sticker' ? '😀' : '🎨'}</button>` : ''}${canSize ? '<button class="sm" type="button" aria-label="Smaller">A−</button><button class="bg" type="button" aria-label="Bigger">A+</button>' : ''}<button class="mu" type="button" aria-label="Move up">${ICON.up}</button><button class="md" type="button" aria-label="Move down">${ICON.down}</button><button class="rm" type="button" aria-label="Remove">${ICON.x}</button>`;
       tools.querySelector('.mu').onclick = e => { e.stopPropagation(); moveSec(x.id, -1); };
       tools.querySelector('.md').onclick = e => { e.stopPropagation(); moveSec(x.id, 1); };
       tools.querySelector('.rm').onclick = e => { e.stopPropagation(); removeSec(x.id); };
-      wrap.append(tools);
+      wrap.append(tools); wrap._chrome = [tools];
+      if (canSize) { tools.querySelector('.sm').onclick = e => { e.stopPropagation(); resizeSec(x.id, -1); }; tools.querySelector('.bg').onclick = e => { e.stopPropagation(); resizeSec(x.id, 1); }; }
+      if (canColor) {
+        const sw = document.createElement('div'); sw.className = 'swatches'; wrap.append(sw); wrap._chrome.push(sw);
+        sw.innerHTML = x.type === 'sticker' ? STICKERS.map(e => `<button type="button" style="font-size:20px;background:#fff">${e}</button>`).join('')
+          : `<button class="none" type="button" data-c="">✕</button>` + SWATCH.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join('');
+        sw.onclick = e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); colorSec(x.id, x.type === 'sticker' ? b.textContent : b.dataset.c); sw.classList.remove('on'); };
+        tools.querySelector('.sw').onclick = e => { e.stopPropagation(); sw.classList.toggle('on'); };
+      }
     }
     if (justAdded.has(x.id)) { wrap.classList.add('pop'); justAdded.delete(x.id); if (this.mode === 'edit') setTimeout(() => wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60); }
     wrap.addEventListener('click', () => { if (this.preSel === x.id || this.mode !== 'edit') i.click && i.click(); });
-    i.wrap = wrap; i.type = x.type; return i;
+    i.wrap = wrap; i.type = x.type; i.chrome = wrap._chrome; return i;
   }
   go(id, isTab) {
     if (id === this.id) return;
@@ -420,6 +507,19 @@ function removeSec(id) {
   const s = cur(), x = s.sections.find(x => x.id === id); if (!x) return;
   checkpoint(); s.sections = s.sections.filter(y => y !== x); if (sel === id) sel = null;
   editor.refresh(); save(); say(`Removed the ${NAME[x.type].toLowerCase()}. Say “undo” to bring it back.`); suggest();
+}
+const SWATCH = ['#e5383b', '#fb8500', '#ffd23f', '#2a9d8f', '#8ac926', '#2f5bea', '#1d2a44', '#7b2cbf', '#ff5d8f', '#1c1b19', '#8d99ae', '#8d5a3b'];
+const STICKERS = ['⭐', '🚌', '🎉', '🚀', '🌈', '🐶', '🐱', '🍕', '⚡', '❤️', '🏆', '😎', '👋', '🌟', '🔥', '🎯'];
+function colorSec(id, c) {
+  const x = findSec(id); if (!x) return; checkpoint();
+  if (x.type === 'sticker') x.emoji = c; else if (x.type === 'map') { x.busColor = c || null; x.buses = true; } else x.color = c || null;
+  editor.refresh(); save(); markDid('color');
+}
+function resizeSec(id, d) {
+  const x = findSec(id); if (!x) return; checkpoint();
+  if (x.type === 'map' || x.type === 'image') x.h = clamp((x.h ?? (x.type === 'map' ? 2 : 1)) + d, 0, HEIGHTS.length - 1);
+  else x.sz = +clamp((x.sz || 1) * (d > 0 ? 1.2 : 1 / 1.2), .6, 2.6).toFixed(2);
+  editor.refresh(); save();
 }
 $('screen').addEventListener('pointerdown', e => {
   editor.preSel = sel;
@@ -465,11 +565,12 @@ const PLACES = [
   [/lake union/, 47.639, -122.334, 14], [/downtown/, 47.6062, -122.3321, 15], [/whole city|all of seattle|seattle/, 47.6205, -122.3321, 12]
 ];
 const NOUN = [
+  ['check', /check ?list|to ?-?do|list of things|things to do/], ['poll', /\bpoll|\bvote|voting|survey/], ['sticker', /sticker|big emoji/], ['card', /\b(info |fact |tip )?cards?\b|\bfacts?\b/],
   ['quiz', /\bgame|quiz|guess|trivia/], ['list', /\blist|nearby|near me|closest|nearest|feed/], ['stat', /how many|number of|count of|live count|\bcount\b/],
   ['map', /\bmaps?\b|satellite|street view/], ['bus', /\bbus(es|ses)?\b|transit|metro/], ['timer', /\btimer|countdown|stopwatch|clock\b/],
   ['score', /\bscore|points?\b|counter|scoreboard/], ['button', /\bbutton|link\b/], ['image', /\bimage|photo|picture|pic\b|logo/],
   ['hero', /\bheader|banner|hero|intro|welcome/], ['text', /\btext|words|sentence|paragraph|description|caption|title|heading\b/],
-  ['empty', /\b(empty|blank) (section|space|slot|box|part)|\bnew (section|box)\b|\ba (section|box)\b/]
+  ['empty', /\b(empty|blank) (section|space|slot|box|part)|\bnew (section|box)\b|\ba (section|box)\b/], ['space', /\b(space|divider|gap|line)\b/]
 ];
 const WORDNUM = { one: 1, two: 2, three: 3, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 'forty five': 45, forty: 40, fifty: 50, sixty: 60, ninety: 90, a: 1 };
 function parseSecs(t) {
@@ -491,7 +592,7 @@ const routeIn = t => { const m = t.match(/\broute\s*([a-z]?\d+[a-z]?|[a-h] line)
 function defaults(type) {
   return {
     empty: {}, hero: { title: '', text: '', emoji: '' }, text: { text: '', sz: 1 }, map: { style: 'satellite', lat: 47.6145, lon: -122.333, zoom: 13, buses: false, busSize: 1, h: 2 },
-    list: { limit: 5 }, quiz: {}, timer: { secs: 30 }, score: { label: 'Score' }, stat: {}, button: { label: 'Next', to: null }, image: { src: '', h: 1 }
+    list: { limit: 5 }, quiz: {}, card: { emoji: '✨', title: '', text: '' }, check: { title: 'My list', items: ['', ''] }, poll: { question: '', options: ['', ''] }, sticker: { emoji: '⭐', sz: 1 }, space: {}, timer: { secs: 30 }, score: { label: 'Score' }, stat: {}, button: { label: 'Next', to: null }, image: { src: '', h: 1 }
   }[type];
 }
 function bySec(t) {
@@ -571,7 +672,7 @@ function interpretOne(raw) {
   if (rn) {
     const words = rn[1].replace(/^["“]|["”]$/g, '').replace(/[.!]$/, '').trim(), x = bySec(t) || selX;
     if (!x) return null;
-    if (x.type === 'text') x.text = words; else if (x.type === 'hero') x.title = words;
+    if (x.type === 'text') x.text = words; else if (x.type === 'hero' || x.type === 'card' || x.type === 'check') x.title = words; else if (x.type === 'poll') x.question = words;
     else if (['button', 'timer', 'score', 'stat', 'list'].includes(x.type)) x.label = words;
     else return `A ${NAME[x.type].toLowerCase()} doesn't have words to change. Pick the title, some text or a button first.`;
     sel = x.id; markDid(x.type); return `Changed it to “${words}”.`;
@@ -587,6 +688,11 @@ function interpretOne(raw) {
   const mk = (type, props) => put(type, props, conv);
 
   if (create && ns[0] === 'empty') { const k = selX ? s.sections.indexOf(selX) + 1 : s.sections.length; const e = emptySec(); s.sections.splice(k, 0, e); sel = e.id; justAdded.add(e.id); return `Added an empty box. ${TAP} it and tell me what goes there.`; }
+  if (create && ns[0] === 'check') { const w = sayText(raw); mk('check', w ? { title: w } : {}); return `Added a checklist. ${TAP} a line to write a thing to do, then tick it.`; }
+  if (create && ns[0] === 'poll') { const w = sayText(raw); mk('poll', w ? { question: w } : {}); return `Added a vote. Write your question and the choices right on it.`; }
+  if (create && ns[0] === 'sticker') { const e = raw.match(/\p{Extended_Pictographic}/u); mk('sticker', e ? { emoji: e[0] } : {}); return 'Added a big sticker. Tap it to make it bounce!'; }
+  if (create && ns[0] === 'card') { const w = sayText(raw); mk('card', w ? { title: w } : {}); return `Added an info card. Type a title and some words right on it.`; }
+  if (create && ns[0] === 'space') { mk('space'); return 'Added some space.'; }
   if (create && ns.includes('quiz')) { mk('quiz'); return `Added a guess-the-bus game: a real bus on the road right now, 4 routes to pick from, 5 rounds.${s.sections.some(x => x.type === 'score') ? ' Right answers add to your score.' : ' Add a score and it counts right answers too.'}`; }
   if (create && ns.includes('list') && !ns.includes('map')) {
     const r = routeIn(t); mk('list', r ? { route: r } : {});
@@ -656,7 +762,8 @@ function interpretOne(raw) {
     x.to = to; done.push(to === 'back' ? 'it goes back now' : `it opens “${scrById(to).title}”`);
   } else if (x.type === 'stat' && routeIn(t)) { x.route = routeIn(t); done.push(`it counts route ${x.route} now`);
   } else if (x.type === 'score' && /\b(by|plus)\s*(\d+)/.test(t)) { x.step = +t.match(/\b(by|plus)\s*(\d+)/)[2]; done.push(`each point adds ${x.step}`); }
-  else if (x.type === 'hero' && /\bemoji\b|\bicon\b/.test(t)) { const e = raw.match(/\p{Extended_Pictographic}/u); x.emoji = e ? e[0] : (x.emoji ? '' : '✨'); done.push(x.emoji ? 'changed the emoji' : 'removed the emoji'); }
+  else if ((x.type === 'sticker') && /\p{Extended_Pictographic}/u.test(raw)) { x.emoji = raw.match(/\p{Extended_Pictographic}/u)[0]; done.push('changed the sticker'); }
+  else if ((x.type === 'hero' || x.type === 'card') && /\bemoji\b|\bicon\b/.test(t)) { const e = raw.match(/\p{Extended_Pictographic}/u); x.emoji = e ? e[0] : (x.emoji ? '' : '✨'); done.push(x.emoji ? 'changed the emoji' : 'removed the emoji'); }
 
   if (!done.some(d => /bigger|smaller/.test(d))) {
     const big = /\b(bigger|larger|huge|grow|taller)\b/.test(t), small = /\b(smaller|tiny|tinier|shrink|shorter)\b/.test(t);
@@ -713,7 +820,6 @@ function suggest() {
 }
 
 $('ask').addEventListener('submit', e => { e.preventDefault(); const v = $('askInput').value; $('askInput').value = ''; run(v); if (coarse) $('askInput').blur(); });
-$('bChatToggle').onclick = () => { const c = document.querySelector('.chat').classList.toggle('collapsed'); $('bChatToggle').textContent = c ? 'Show' : 'Hide'; $('bChatToggle').setAttribute('aria-expanded', !c); };
 $('bUndo').onclick = () => { if (undo()) toast('Undone.'); };
 $('projName').addEventListener('input', () => { state.name = $('projName').value; save(); });
 
@@ -724,12 +830,96 @@ function startPreview() {
   $('preview').hidden = false; $('preview').classList.toggle('goofy', state.theme === 'goofy');
   previewer.hist = []; previewer.show(cur().id); markDid('try');
 }
-function exitPreview() { previewer.reset(); $('preview').hidden = true; render(); }
+function exitPreview() {
+  previewer.reset(); $('preview').hidden = true;
+  if (shared) { shared = false; $('preview').classList.remove('shared'); $('pExit').innerHTML = ICON.back + 'Edit'; history.replaceState(null, '', location.pathname); state.name = state.name + ' (my copy)'; state.steps = null; openEditor(); say(`This is your own copy of “${state.name.replace(' (my copy)', '')}”. Change anything you like!`); return; }
+  render();
+}
 $('pExit').onclick = exitPreview;
 $('bPreview').onclick = startPreview;
 
 let toastT = null;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); }
+
+
+// ---------- Side tools: Add / Look / Help ----------
+const ADDS = [
+  ['🏷️', 'Title', 'Add a header'], ['📝', 'Words', 'Add text'], ['🃏', 'Info card', 'Add an info card'], ['🗺️', 'Bus map', 'Add a map with live buses'],
+  ['🚌', 'Buses near me', 'Add a list of buses near me'], ['🔢', 'Bus count', 'Add a live count of buses'], ['🎯', 'Guess game', 'Add a guess the bus game'],
+  ['⭐', 'Score', 'Add a score'], ['⏱️', 'Timer', 'Add a 30 second timer'], ['✅', 'Checklist', 'Add a checklist'], ['🗳️', 'Vote', 'Add a vote'],
+  ['➡️', 'Button', 'Add a button that goes to a new page'], ['📷', 'Photo', 'Add a photo'], ['😎', 'Sticker', 'Add a sticker'], ['⬜', 'Empty box', 'Add an empty box'], ['➖', 'Space', 'Add some space']
+];
+$('addGrid').innerHTML = ADDS.map(([e, l, c]) => `<button type="button" data-cmd="${esc(c)}"><span class="e">${e}</span>${esc(l)}</button>`).join('');
+$('addGrid').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const x = cur().sections.find(y => y.id === sel); if (x && x.type !== 'empty') sel = x.id;
+  checkpoint(); const r = interpretOne(b.dataset.cmd); render(); save(); checkEmpty(); suggest();
+  if (r) toast(r.split('. ')[0] + '.'); markDid('add');
+  if (innerWidth <= 900) openSide(false);
+};
+function renderLook() {
+  $('styleRow').innerHTML = [['serious', '🧭', 'Calm'], ['goofy', '🎮', 'Bouncy']].map(([k, e, l]) => `<button type="button" data-k="${k}" aria-pressed="${state.theme === k}"><span class="e">${e}</span>${l}</button>`).join('');
+  $('palRow').innerHTML = Object.entries(PALS).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${(state.pal || 'classic') === k}"><span class="sw">${p.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${p.name}</button>`).join('');
+  $('styleRow').querySelectorAll('button').forEach(b => b.onclick = () => { checkpoint(); state.theme = b.dataset.k; editor.reset(); render(); renderLook(); save(); markDid('look'); });
+  $('palRow').querySelectorAll('button').forEach(b => b.onclick = () => { checkpoint(); state.pal = b.dataset.k; editor.refresh(); renderLook(); save(); markDid('look'); });
+}
+let tab = 'add';
+function setTab(t) {
+  const same = t === tab && $('app').querySelector('.side').classList.contains('open');
+  tab = t;
+  document.querySelectorAll('.sTab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  document.querySelectorAll('.panel').forEach(p => p.hidden = p.dataset.panel !== t);
+  if (t === 'look') renderLook();
+  if (t === 'help') setTimeout(() => { $('msgs').scrollTop = $('msgs').scrollHeight; }, 0);
+  openSide(innerWidth > 900 || !same);
+}
+function openSide(on) { document.querySelector('.side').classList.toggle('open', on); }
+document.querySelectorAll('.sTab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+function renderBadge() { const n = state.steps ? state.steps.filter(s => !s.done).length : 0; $('helpBadge').hidden = !n; $('helpBadge').textContent = n; }
+
+// ---------- Share: the whole app goes into the link, so any phone can open it ----------
+const b64u = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+async function encodeApp(app) {
+  const lite = { v: 2, name: app.name, theme: app.theme, pal: app.pal, screens: app.screens.map(s => ({ ...s, sections: s.sections.filter(x => x.type !== 'empty').map(x => x.type === 'image' ? { ...x, src: '' } : x) })) };
+  const raw = new TextEncoder().encode(JSON.stringify(lite));
+  if (window.CompressionStream) return 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
+  return 'j' + b64u(raw);
+}
+async function decodeApp(code) {
+  const bytes = unb64u(code.slice(1));
+  const raw = code[0] === 'z' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
+  const app = JSON.parse(new TextDecoder().decode(raw));
+  if (!app || app.v !== 2 || !Array.isArray(app.screens) || !app.screens.length) throw new Error('bad app');
+  for (const s of app.screens) s.sections = (s.sections || []).filter(x => TYPES[x.type]);
+  return app;
+}
+async function openShare() {
+  const url = location.origin + location.pathname + '#app=' + await encodeApp(state);
+  $('shLink').value = url; $('share').hidden = false;
+  let qrOk = true;
+  try { const q = qrcode(0, 'L'); q.addData(url); q.make(); $('qrBox').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+  catch { qrOk = false; $('qrBox').innerHTML = '<p class="say">Your app is too big for a QR code. Share the link instead, or take out a few boxes.</p>'; }
+  const hasPhoto = state.screens.some(s => s.sections.some(x => x.type === 'image' && x.src));
+  $('shNote').innerHTML = `<b>This code shows your app as it is right now.</b> If you change your app, press Share again to get a new code.` +
+    (hasPhoto ? ' Photos stay on your device, so they won\'t show for others.' : '') + ' Scores, votes and ticks are on each person\'s own phone.' + (qrOk && url.length > 1500 ? ' Big app = busy code. Hold the phone close to scan it.' : '');
+  markDid('share');
+}
+$('bShare').onclick = openShare;
+$('shClose').onclick = () => { $('share').hidden = true; };
+$('share').onclick = e => { if (e.target === $('share')) $('share').hidden = true; };
+$('shCopy').onclick = async () => { try { await navigator.clipboard.writeText($('shLink').value); toast('Link copied!'); } catch { $('shLink').select(); toast('Press Ctrl+C (or hold and copy) to copy the link.'); } };
+
+let shared = false;
+async function openShared(code) {
+  try { state = await decodeApp(code); } catch { toast("That app link looks broken. Ask for a new code."); history.replaceState(null, '', location.pathname); return false; }
+  state.id = uid(); state.chat = []; state.cur = state.screens[0].id; shared = true;
+  $('start').hidden = true; $('preview').hidden = false; $('preview').classList.add('shared'); $('preview').classList.toggle('goofy', state.theme === 'goofy');
+  $('pExit').innerHTML = '✏️ Make my own copy';
+  previewer.hist = []; previewer.show(state.cur);
+  return true;
+}
 
 // ---------- Step-by-step list: what to do next, ticked off as the kid does it ----------
 const FEATS = [
@@ -745,7 +935,7 @@ const FEATS = [
 function markDid(k) {
   if (!state || !state.steps) return;
   const st = state.steps.find(s => s.k === k && !s.done); if (!st) return;
-  st.done = true; save(); renderSteps();
+  st.done = true; save(); renderSteps(); renderBadge();
   if (state.steps.every(s => s.done)) say('You did every step. You made a real app! 🎉 Keep adding things, or press “Try my app” to show it to someone.');
 }
 function renderSteps() {
@@ -759,7 +949,7 @@ function renderSteps() {
 function checkEmpty() { if (state && state.steps && !state.screens.some(s => s.sections.some(x => x.type === 'empty'))) markDid('empty'); }
 
 // ---------- Start: a few easy questions ----------
-const W = { step: 0, idea: '', kind: null, feats: new Set(), name: '', emoji: '' };
+const W = { step: -1, idea: '', kind: null, feats: new Set(), name: '', emoji: '' };
 const EMOJIS = ['🚌', '🗺️', '🎯', '⭐', '🚀', '🌈', '🐶', '🍕', '⚡', '🎉'];
 const IDEAS = ['Find my bus fast', 'A game where you guess the bus', 'Show how many buses are out', 'Help my friends get to school'];
 function guessKind(v) { return /\b(game|guess|play|quiz|race|points|fun|challenge|win)\b/i.test(v) ? 'game' : 'helper'; }
@@ -775,20 +965,69 @@ function guessFeats(v, kind) {
   if (!f.size) (kind === 'game' ? ['quiz', 'score'] : ['map', 'list']).forEach(k => f.add(k));
   return f;
 }
+const TPLS = [
+  { id: 'blank-app', e: '✏️', name: 'Blank app', desc: 'Empty boxes. You decide everything.', theme: 'serious', pal: 'classic', title: 'My app', emoji: '', cmds: [null, null, null] },
+  { id: 'blank-game', e: '🎈', name: 'Blank game', desc: 'Bouncy and empty. Make any game.', theme: 'goofy', pal: 'classic', title: 'My game', emoji: '🎉', cmds: [null, null, null] },
+  { id: 'bus', e: '🚌', name: 'Bus tracker', desc: 'Live buses, closest ones, bus count.', theme: 'serious', pal: 'ocean', title: 'Bus Buddy', emoji: '🚌', text: 'See every bus near you, live.', cmds: ['Add a map with live buses', 'Add a list of buses near me', 'Add a live count of buses'] },
+  { id: 'guess', e: '🎯', name: 'Guess the bus', desc: 'A game with score and timer.', theme: 'goofy', pal: 'classic', title: 'Bus Hunt', emoji: '🎯', text: 'Can you guess the bus?', cmds: ['Add a guess the bus game', 'Add a score', 'Add a 60 second timer'] },
+  { id: 'vote', e: '🗳️', name: 'Class vote', desc: 'Ask a question, everyone votes.', theme: 'goofy', pal: 'candy', title: 'Class Vote', emoji: '🗳️', text: 'Tap your answer!', cmds: [{ type: 'poll', question: 'What should we do at recess?', options: ['Tag', 'Soccer', 'Drawing'] }, { type: 'text', text: 'Make your own question by tapping on it.' }] },
+  { id: 'todo', e: '✅', name: 'To-do list', desc: 'Things to do, with a timer.', theme: 'serious', pal: 'forest', title: 'My Day', emoji: '✅', text: 'Tick things off as you go.', cmds: [{ type: 'check', title: 'Before school', items: ['Pack my bag', 'Eat breakfast', 'Catch the bus'] }, 'Add a 5 minute timer'] },
+  { id: 'score', e: '🏆', name: 'Scoreboard', desc: 'Two teams, one timer.', theme: 'goofy', pal: 'sunset', title: 'Scoreboard', emoji: '🏆', text: 'Who will win?', cmds: [{ type: 'score', label: 'Team A' }, { type: 'score', label: 'Team B', color: '#7b2cbf' }, 'Add a 60 second timer'] },
+  { id: 'facts', e: '💡', name: 'Fact cards', desc: 'Teach people about your topic.', theme: 'serious', pal: 'classic', title: 'Fun Facts', emoji: '💡', text: 'Things you might not know.', cmds: [{ type: 'card', emoji: '🌍', title: 'Fact 1', text: 'Write a fact here.' }, { type: 'card', emoji: '🚀', title: 'Fact 2', text: 'Write another fact.' }, { type: 'card', emoji: '🐙', title: 'Fact 3', text: 'One more!' }] },
+  { id: 'story', e: '📖', name: 'Story', desc: 'Pages that go on to the next part.', theme: 'goofy', pal: 'night', title: 'My Story', emoji: '📖', text: 'Once upon a time…', cmds: [{ type: 'sticker', emoji: '🚀' }, { type: 'text', text: 'Write the start of your story here.' }, { type: 'button', label: 'Next part', to: 'new:Part 2' }] },
+  { id: 'event', e: '🎪', name: 'Event', desc: 'Countdown and what to bring.', theme: 'serious', pal: 'sunset', title: 'Field Trip', emoji: '🎪', text: 'Everything you need to know.', cmds: [{ type: 'card', emoji: '📍', title: 'When and where', text: 'Friday, 9 AM, at the front door.' }, { type: 'check', title: 'Bring', items: ['Lunch', 'Water', 'Jacket'] }, 'Add a 10 minute timer'] }
+];
+function tplMini(t) {
+  const p = PALS[t.pal] || {}, hb = p['--hBg'] || (t.theme === 'goofy' ? '#ff5d8f' : '#fff'), bg = p['--sBg'] || (t.theme === 'goofy' ? '#fff4d6' : '#f6f7fb');
+  const TI = { map: '🗺️', bus: '🗺️', list: '🚌', stat: '🔢', quiz: '🎯', score: '⭐', timer: '⏱️', check: '✅', poll: '🗳️', button: '➡️', image: '📷', sticker: '😎', card: '🃏', text: '📝' };
+  const icon = c => c == null ? '' : TI[typeof c === 'string' ? nounsIn(c.toLowerCase())[0] : c.type] || '⬜';
+  return `<div class="mini" style="--mb:${bg};--mh:${hb};--mhi:${textOn(hb)};--mc:${p['--card'] || '#fff'}"><div class="mh">${esc(t.title)}</div><i style="min-height:26px">${t.emoji || ''}</i>${t.cmds.map(c => `<i${c == null ? ' style="background:none;border:1.5px dashed #9aa3b5"' : ''}>${icon(c)}</i>`).join('')}</div>`;
+}
+function fromTemplate(t) {
+  const hero = { id: uid(), type: 'hero', emoji: t.emoji, title: t.title, text: t.text || '' };
+  const scr = { id: uid(), title: 'Home', sections: [hero].concat(t.cmds.map(emptySec), t.cmds.every(c => c == null) ? [] : [emptySec()]) };
+  state = { v: 2, id: uid(), name: t.title, theme: t.theme, pal: t.pal, screens: [scr], cur: scr.id, chat: [] };
+  sel = null;
+  for (const c of t.cmds) {
+    if (c == null) continue;
+    if (typeof c === 'string') interpretOne(c);
+    else { const props = Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'type')); if (String(props.to).startsWith('new:')) props.to = addScreen(props.to.slice(4)).id; put(c.type, props); }
+    sel = null;
+  }
+  state.cur = scr.id; justAdded.clear();
+  openEditor('add');
+  say(`Here's your ${t.name.toLowerCase()} app. Change anything! Tap a box to change it, or use ➕ Add to put in more. Ask me here if you get stuck.`);
+}
 function wiz() {
   const el = $('wiz'), N = 4, dots = `<div class="dots">${Array.from({ length: N }, (_, i) => `<i class="${i <= W.step ? 'on' : ''}"></i>`).join('')}</div>`;
   const nav = (next, back = true) => `<div class="wizNav">${back ? '<button class="ghost big" data-go="back" type="button">Back</button>' : ''}<button class="primary big" data-go="next" type="button">${next}</button></div>`;
-  if (W.step === 0) {
-    const saved = loadSaved();
+  if (W.step === -1) {
+    const apps = recentApps();
+    el.innerHTML = `<h1 id="startTitle">Let's make an app!</h1><p class="say">How do you want to start?</p>
+      <div class="ways">
+        <button class="way" type="button" data-w="q"><span class="e">🪄</span><span><b>Answer a few questions</b><span>I'll set it up for you, then you change anything.</span></span></button>
+        <button class="way" type="button" data-w="t"><span class="e">🧩</span><span><b>Pick a template</b><span>Start from a game, a vote, a tracker and more.</span></span></button>
+        <button class="way" type="button" data-w="b"><span class="e">✏️</span><span><b>Start with a blank app</b><span>Design it all yourself.</span></span></button>
+      </div>${apps.length ? `<p class="pLabel" style="margin-top:22px">Keep building</p><div class="ideas">${apps.map(a => `<button type="button" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>` : ''}`;
+    el.querySelectorAll('.way').forEach(b => b.onclick = () => { const w = b.dataset.w; if (w === 'q') W.step = 0; else if (w === 't') W.step = -2; else return fromTemplate(TPLS[0]); wiz(); });
+    el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { state = allApps()[b.dataset.id]; openEditor(); });
+    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {});
+    return;
+  } else if (W.step === -2) {
+    el.innerHTML = `<h1>Pick a template</h1><p class="say">It's only a start. You can change every part.</p><div class="tpls">${TPLS.map(t => `<button class="tpl" type="button" data-id="${t.id}">${tplMini(t)}<b>${t.e} ${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>
+      <div class="wizNav"><button class="ghost big" data-go="home" type="button">Back</button></div>`;
+    el.querySelectorAll('.tpl').forEach(b => b.onclick = () => { W.step = -1; fromTemplate(TPLS.find(t => t.id === b.dataset.id)); });
+    el.querySelector('[data-go]').onclick = () => { W.step = -1; wiz(); };
+    return;
+  } else if (W.step === 0) {
     el.innerHTML = `${dots}<h1 id="startTitle">What is your app about?</h1><p class="say">Say it in your own words. One sentence is plenty.</p>
       <textarea id="wIdea" class="bigInput" rows="2" maxlength="140" placeholder="My app helps people…">${esc(W.idea)}</textarea>
       <div class="ideas">${IDEAS.map(i => `<button type="button">${esc(i)}</button>`).join('')}</div>
-      ${nav('Next', false)}${saved ? `<p class="wizNote">Or <button class="link" id="bResume" type="button">keep building “${esc(saved.name)}”</button></p>` : ''}`;
+      ${nav('Next')}`;
     const inp = $('wIdea'); inp.focus();
     inp.oninput = () => { W.idea = inp.value; };
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); next(); } };
     el.querySelectorAll('.ideas button').forEach(b => b.onclick = () => { W.idea = inp.value = b.textContent; inp.focus(); });
-    if (saved) $('bResume').onclick = () => { state = loadSaved(); openEditor(); };
   } else if (W.step === 1) {
     el.innerHTML = `${dots}<h1>Is it a game or a helper?</h1><p class="say">${W.idea ? `“${esc(W.idea)}” sounds like a <b>${W.kind === 'game' ? 'game' : 'helper'}</b>. You choose.` : 'You choose.'}</p>
       <div class="choices" role="radiogroup">
@@ -816,7 +1055,7 @@ function wiz() {
     $('wName').onkeydown = e => { if (e.key === 'Enter') next(); };
     el.querySelectorAll('.emojis button').forEach(b => b.onclick = () => { W.emoji = b.textContent; el.querySelectorAll('.emojis button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   }
-  el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => b.dataset.go === 'next' ? next() : (W.step--, wiz()));
+  el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => b.dataset.go === 'next' ? next() : (W.step = W.step === 0 ? -1 : W.step - 1, wiz()));
 }
 function next() {
   if (W.step === 0) { if (!W.idea.trim()) return toast('Write a few words about your app first, or tap an idea.'); if (!W.kind) { W.kind = guessKind(W.idea); W.feats = guessFeats(W.idea, W.kind); } }
@@ -830,21 +1069,25 @@ function build() {
   const feats = FEATS.filter(f => W.feats.has(f.k));
   const hero = { id: uid(), type: 'hero', emoji: W.emoji, title: name, text: cap(W.idea.trim()) };
   const scr = { id: uid(), title: 'Home', sections: [hero].concat(feats.map(emptySec), [emptySec()]) };
-  state = { v: 2, name, idea: W.idea.trim(), theme, screens: [scr], cur: scr.id, chat: [] };
+  state = { v: 2, id: uid(), name, idea: W.idea.trim(), theme, pal: 'classic', screens: [scr], cur: scr.id, chat: [] };
   sel = null; for (const f of feats) { interpretOne(f.cmd); sel = null; }
   justAdded.clear();
   state.steps = [{ k: 'name', text: 'Name your app', done: true }]
     .concat(feats.map(f => ({ k: f.k, text: f.step, done: false })))
-    .concat([{ k: 'empty', text: 'Tap the empty box at the bottom and pick something new.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }]);
-  openEditor();
+    .concat([{ k: 'empty', text: 'Tap the empty box at the bottom and pick something new.', done: false }, { k: 'look', text: 'Tap 🎨 Look and pick colours you like.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }, { k: 'share', text: 'Press Share so your class can open it.', done: false }]);
+  openEditor('help');
   say(`Here is ${name}! ${W.emoji} I put in ${feats.map(f => f.label.toLowerCase()).join(', ')}. They already work. Try them!`);
   say(`Follow the steps above, one at a time. You can also type to me, like “make the buses bigger” or “add a timer”.`);
-  W.step = 0; W.idea = ''; W.kind = null; W.feats = new Set(); W.name = ''; W.emoji = '';
+  W.step = -1; W.idea = ''; W.kind = null; W.feats = new Set(); W.name = ''; W.emoji = '';
 }
-function openEditor() {
+function openEditor(t) {
   $('start').hidden = true; $('app').hidden = false; sel = null; undoStack = [];
+  state.chat = state.chat || [];
   editor.reset(); editor.hist = []; $('msgs').innerHTML = ''; state.chat.forEach(drawMsg);
-  render(); renderSteps(); suggest(); save();
+  render(); renderSteps(); renderBadge(); suggest(); save();
+  tab = null; setTab(t || (state.steps && state.steps.some(s => !s.done) ? 'help' : 'add'));
+  if (innerWidth <= 900 && t !== 'help') openSide(false);
 }
-$('bHome').onclick = () => { save(true); editor.reset(); $('app').hidden = true; $('start').hidden = false; wiz(); };
-wiz();
+$('bHome').onclick = () => { save(true); editor.reset(); $('app').hidden = true; $('start').hidden = false; W.step = -1; wiz(); };
+if (location.hash.startsWith('#app=')) openShared(location.hash.slice(5)).then(ok => { if (!ok) wiz(); }); else wiz();
+addEventListener('hashchange', () => { if (location.hash.startsWith('#app=')) openShared(location.hash.slice(5)); });
