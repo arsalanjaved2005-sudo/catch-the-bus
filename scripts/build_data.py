@@ -118,6 +118,10 @@ def main():
     with open(a.out, "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
     print(f"{len(buses)} buses in Seattle, {len(out['routes'])} routes, feed time {now}")
+    for b in buses[:4]:
+        print("  sample:", json.dumps(b))
+    good = sum(1 for b in buses if b["heading"] is not None and len(b["stops"]) >= 2 and b["to"])
+    print(f"  {good} buses have a heading, 2+ next stops and a headsign")
     if not buses:
         sys.exit("no buses found; refusing to publish an empty game")
 
