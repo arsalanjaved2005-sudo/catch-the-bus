@@ -38,11 +38,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sign);outline-o
 /* HUD */
 .hud{position:fixed;left:0;right:0;top:0;z-index:500;display:flex;gap:8px;align-items:center;padding:calc(var(--top) + 10px) 12px 0;pointer-events:none}
 .chip{pointer-events:auto;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;white-space:nowrap;backdrop-filter:blur(8px)}
-.chip b{font-family:"Inter Tight";font-size:17px}
+.chip b{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:17px}
 .spacer{flex:1}
 .clock{pointer-events:auto;position:relative;width:56px;height:56px;flex:none}
 .clock svg{position:absolute;inset:0;transform:rotate(-90deg)}
-.clock span{position:absolute;inset:0;display:grid;place-items:center;font:800 19px "Inter Tight";}
+.clock span{position:absolute;inset:0;display:grid;place-items:center;font:800 19px "Inter Tight",Inter,system-ui,sans-serif;}
 .clock.low span{color:var(--miss)}
 .tools{position:fixed;right:12px;z-index:500;display:flex;flex-direction:column;gap:8px;bottom:calc(var(--sheetH,0px) + 14px)}
 .tools button{width:48px;height:48px;padding:0;border-radius:14px;background:var(--glass);border:1px solid var(--line);display:grid;place-items:center}
@@ -60,7 +60,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sign);outline-o
 .clues li.fresh{animation:pop .5s ease}
 @keyframes pop{from{transform:translateY(6px);opacity:0}}
 .guess{display:flex;gap:8px}
-.guess input{flex:1;height:56px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);padding:0 16px;font:800 24px "Inter Tight";letter-spacing:.02em;text-transform:uppercase}
+.guess input{flex:1;height:56px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);padding:0 16px;font:800 24px "Inter Tight",Inter,system-ui,sans-serif;letter-spacing:.02em;text-transform:uppercase}
 .guess input::placeholder{font:500 16px Inter;text-transform:none;letter-spacing:0;color:var(--dim)}
 .guess .primary{height:56px;padding:0 22px}
 .row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px;color:var(--dim);min-height:24px}
@@ -71,23 +71,23 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sign);outline-o
 
 /* Reveal */
 .reveal{display:flex;gap:14px;align-items:center}
-.plate{flex:none;min-width:76px;height:76px;padding:0 10px;border-radius:16px;background:var(--sign);color:var(--signInk);display:grid;place-items:center;font:800 clamp(26px,8vw,38px) "Inter Tight";box-shadow:inset 0 -5px 0 rgba(0,0,0,.18)}
+.plate{flex:none;min-width:76px;height:76px;padding:0 10px;border-radius:16px;background:var(--sign);color:var(--signInk);display:grid;place-items:center;font:800 clamp(26px,8vw,38px) "Inter Tight",Inter,system-ui,sans-serif;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18)}
 .plate.missed{background:#2a3632;color:var(--ink)}
 .reveal h2{margin:0;font-size:22px;line-height:1.15}
 .reveal p{margin:2px 0 0;color:var(--dim);font-size:14px}
-.pts{font:800 22px "Inter Tight";color:var(--hit);white-space:nowrap}
+.pts{font:800 22px "Inter Tight",Inter,system-ui,sans-serif;color:var(--hit);white-space:nowrap}
 .pts.zero{color:var(--miss)}
 
 /* Overlays */
 .over{position:fixed;inset:0;z-index:900;overflow-y:auto;background:linear-gradient(180deg,rgba(12,21,18,.55),rgba(12,21,18,.96) 46%);padding:calc(var(--top) + 28px) 20px calc(var(--bot) + 28px)}
 .card{max-width:460px;margin:0 auto}
-.sign{display:inline-flex;align-items:center;gap:10px;background:var(--sign);color:var(--signInk);border-radius:12px;padding:8px 12px;font:800 14px "Inter Tight"}
+.sign{display:inline-flex;align-items:center;gap:10px;background:var(--sign);color:var(--signInk);border-radius:12px;padding:8px 12px;font:800 14px "Inter Tight",Inter,system-ui,sans-serif}
 .sign svg{width:22px;height:22px}
 .over h1{font-size:clamp(44px,13vw,64px);line-height:.98;margin:18px 0 10px;letter-spacing:-.02em;text-wrap:balance}
 .lede{font-size:17px;color:#d7e0db;margin:0 0 22px;text-wrap:pretty}
 .steps{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:10px}
 .steps li{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px}
-.steps b{flex:none;width:28px;height:28px;border-radius:8px;background:rgba(255,210,63,.16);color:var(--sign);display:grid;place-items:center;font:800 15px "Inter Tight"}
+.steps b{flex:none;width:28px;height:28px;border-radius:8px;background:rgba(255,210,63,.16);color:var(--sign);display:grid;place-items:center;font:800 15px "Inter Tight",Inter,system-ui,sans-serif}
 .live{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim);margin:14px 0 0}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--hit);box-shadow:0 0 0 0 rgba(61,220,151,.6);animation:ping 1.8s infinite;flex:none}
 .dot.stale{background:var(--sign);animation:none}
@@ -95,7 +95,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sign);outline-o
 .field{display:grid;gap:6px;margin:0 0 14px;font-size:14px;color:var(--dim)}
 .field input{height:52px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);padding:0 14px;font-size:17px}
 .wide{width:100%}
-.big{font:800 clamp(56px,18vw,84px)/1 "Inter Tight";color:var(--sign);margin:6px 0 4px}
+.big{font:800 clamp(56px,18vw,84px)/1 "Inter Tight",Inter,system-ui,sans-serif;color:var(--sign);margin:6px 0 4px}
 table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0 22px}
 td,th{padding:9px 4px;border-bottom:1px solid var(--line);text-align:left}
 th{color:var(--dim);font-weight:500;font-size:13px}
@@ -114,7 +114,7 @@ h3{font:600 15px Inter;color:var(--dim);margin:22px 0 2px}
 .bus .body svg{width:24px;height:24px;color:#1b1600}
 .bus .arrow{position:absolute;inset:-22px;transition:transform .4s}
 .bus .arrow i{position:absolute;left:50%;top:0;margin-left:-9px;border:9px solid transparent;border-bottom:14px solid var(--sign);border-top:0;filter:drop-shadow(0 1px 2px #000)}
-.bus .label{position:absolute;inset:0;display:grid;place-items:center;font:800 15px "Inter Tight";color:#1b1600}
+.bus .label{position:absolute;inset:0;display:grid;place-items:center;font:800 15px "Inter Tight",Inter,system-ui,sans-serif;color:#1b1600}
 @keyframes ring{from{transform:scale(.6);opacity:1}to{transform:scale(1.4);opacity:0}}
 .stop{width:16px;height:16px;border-radius:50%;background:#fff;border:4px solid var(--miss);box-shadow:0 1px 6px rgba(0,0,0,.6)}
 .stop b{position:absolute;left:20px;top:-4px;white-space:nowrap;font:700 12px Inter;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000}

@@ -110,7 +110,7 @@ function next() {
   $('play').hidden = false; $('after').hidden = true;
   $('guess').value = ''; setMsg('Drag and zoom the map to read the streets.');
   renderClues(1); drawBus(false); measure();
-  map.flyTo([b.lat, b.lon], 17, { duration: .9 });
+  focusBus(17, .9);
   setTimeout(() => { try { $('guess').focus({ preventScroll: true }); } catch {} }, 950);
   clearInterval(tick); tick = setInterval(step, 250); game.last = performance.now(); paint();
 }
@@ -186,6 +186,12 @@ function finish() {
   $('end').hidden = false; $('end').scrollTop = 0;
 }
 
+// Center the bus in the part of the map that the bottom sheet doesn't cover.
+function focusBus(z, duration) {
+  const b = game.bus, shift = (sheetH() - 70) / 2;
+  const c = map.unproject(map.project([b.lat, b.lon], z).add([0, shift]), z);
+  map.flyTo(c, z, { duration });
+}
 const sheetH = () => $('sheet').hidden ? 0 : $('sheet').offsetHeight;
 function measure() { document.documentElement.style.setProperty('--sheetH', sheetH() + 'px'); }
 
@@ -195,7 +201,7 @@ $('bAgain').addEventListener('click', async () => { $('end').hidden = true; $('s
 $('form').addEventListener('submit', guess);
 $('bSkip').addEventListener('click', () => end(false));
 $('bNext').addEventListener('click', next);
-$('bCenter').addEventListener('click', () => game && map.flyTo([game.bus.lat, game.bus.lon], Math.max(map.getZoom(), 16), { duration: .6 }));
+$('bCenter').addEventListener('click', () => game && focusBus(Math.max(map.getZoom(), 16), .6));
 $('bLabels').addEventListener('click', e => {
   const on = !map.hasLayer(labels);
   on ? labels.addTo(map) : map.removeLayer(labels);
