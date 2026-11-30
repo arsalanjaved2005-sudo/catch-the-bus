@@ -10,12 +10,25 @@ A phone-friendly guessing game: a real King County Metro bus is on Seattle's str
 
 `site/builder/` is a basic, kid-simple app builder. It works like a phone app, not slides:
 
-1. Easy setup questions: what is your app about, game or helper, what should it do (big picture choices), and a name and picture.
-2. The answers fill a phone-screen template: a title box plus one box per chosen feature, already working, and one empty box to fill.
-3. A short "Your steps" list walks the person through trying each part, ticking steps off as they do them.
-4. They can keep going by tapping a box and typing ("make the buses bigger", "add a timer", "add a new page called Results").
+Two ways to start:
 
-Boxes: title, text, photo, map with live Seattle buses (tap a bus for details, "Near me"), list of buses near you (tap one to see it on the map), guess-the-bus game, timer, score (the game adds to it), live bus count, and buttons that open other pages. Pages show up in a bottom tab bar. "Try my app" opens it full screen.
+1. **Answer questions**: what is your app about, game or helper, what should it do, and a name and picture. The answers fill a phone screen with working boxes and a short "Your steps" list.
+2. **Pick a template**: 10 ready apps (blank app, blank game, bus tracker, guess the bus, class vote, to-do list, score keeper, fun facts, story, event) to change however you like.
+
+Then the student designs freely:
+
+- **➕ Add**: 16 boxes. Title, text, photo, card, map with live Seattle buses, nearby bus list, guess-the-bus game, timer, score, live bus count, checklist, vote/poll, sticker, space, and buttons that open new pages (shown in a bottom tab bar).
+- **Box tools**: tap a box to recolour it, make it bigger or smaller, move it up or down, or remove it.
+- **🎨 Look**: Serious or Goofy style, and 6 colour themes.
+- **💬 Help**: only when they want it. Type what you want ("add a timer", "make the map bigger", "add a page called Results").
+- **Share**: makes a link and a QR code for the app. Anyone in the room can scan it to open and use the app on their own phone, then tap "Make my own copy" to remix it.
+
+Sharing limits:
+
+- The whole app is packed (compressed) into the link itself, so no server or account is needed. The link and QR are a snapshot: after changes, press Share again for a new one.
+- Photos are not included in the link (too big).
+- Votes, scores and ticks stay on each phone. A live class-wide vote or leaderboard needs a small server.
+- Very big apps make a dense QR code; past the QR size limit only the link is shown.
 
 - Requests are understood with simple word rules in `builder.js`, not an AI model. Real understanding needs an AI API key and a small server.
 - Apps save in the browser on that device only.
