@@ -17,7 +17,7 @@ Two ways to start:
 
 Then the student designs freely:
 
-- **➕ Add**: 16 boxes. Title, text, photo, card, map with live Seattle buses, nearby bus list, guess-the-bus game, timer, score, live bus count, checklist, vote/poll, sticker, space, and buttons that open new pages (shown in a bottom tab bar).
+- **➕ Add something**: a step-by-step helper, one easy question at a time: what kind of thing (words and pictures, buses and maps, game stuff, class stuff, a new page, space), which one (each with a one-line "what it does"), a quick detail (what it should say, how long the timer is, which sticker), and where it goes (top, bottom, under the box you picked, or into an empty box). 16 boxes in all.
 - **Box tools**: tap a box to recolour it, make it bigger or smaller, move it up or down, or remove it.
 - **🎨 Look**: Serious or Goofy style, and 6 colour themes.
 - **💬 Help**: only when they want it. Type what you want ("add a timer", "make the map bigger", "add a page called Results").

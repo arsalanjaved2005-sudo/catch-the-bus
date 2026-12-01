@@ -843,20 +843,97 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = fals
 
 
 // ---------- Side tools: Add / Look / Help ----------
-const ADDS = [
-  ['🏷️', 'Title', 'Add a header'], ['📝', 'Words', 'Add text'], ['🃏', 'Info card', 'Add an info card'], ['🗺️', 'Bus map', 'Add a map with live buses'],
-  ['🚌', 'Buses near me', 'Add a list of buses near me'], ['🔢', 'Bus count', 'Add a live count of buses'], ['🎯', 'Guess game', 'Add a guess the bus game'],
-  ['⭐', 'Score', 'Add a score'], ['⏱️', 'Timer', 'Add a 30 second timer'], ['✅', 'Checklist', 'Add a checklist'], ['🗳️', 'Vote', 'Add a vote'],
-  ['➡️', 'Button', 'Add a button that goes to a new page'], ['📷', 'Photo', 'Add a photo'], ['😎', 'Sticker', 'Add a sticker'], ['⬜', 'Empty box', 'Add an empty box'], ['➖', 'Space', 'Add some space']
+// Add something: one easy question at a time (what kind -> which one -> a quick detail -> where).
+const ADD_GROUPS = [
+  { e: '✏️', l: 'Words and pictures', items: [
+    { t: 'hero', e: '🏷️', l: 'Big title', d: 'Big words at the top, like a sign.', q: 'What should the title say?', key: 'title', ph: 'My awesome app' },
+    { t: 'text', e: '📝', l: 'Words', d: 'A sentence or two to explain things.', q: 'What should it say?', key: 'text', ph: 'This app helps you…' },
+    { t: 'card', e: '🃏', l: 'Fact card', d: 'A box with a fun fact or tip.', q: 'What is your fact or tip about?', key: 'title', ph: 'Did you know?' },
+    { t: 'image', e: '📷', l: 'Photo', d: 'A picture from your phone or computer.' },
+    { t: 'sticker', e: '😎', l: 'Sticker', d: 'A big emoji that bounces when you tap it.', q: 'Pick your sticker', pick: 'sticker' }] },
+  { e: '🚌', l: 'Buses and maps', items: [
+    { t: 'map', e: '🗺️', l: 'Bus map', d: 'A map showing real Seattle buses moving right now.', props: { buses: true } },
+    { t: 'list', e: '🚏', l: 'Buses near me', d: 'A list of the buses closest to you.' },
+    { t: 'stat', e: '🔢', l: 'Bus count', d: 'How many buses are on the road right now.' }] },
+  { e: '🎮', l: 'Game stuff', items: [
+    { t: 'quiz', e: '🎯', l: 'Guess the bus', d: 'A game: guess which bus route it is.' },
+    { t: 'score', e: '⭐', l: 'Score', d: 'Keeps points. Tap +1 to add one.' },
+    { t: 'timer', e: '⏱️', l: 'Timer', d: 'Counts down so players have to hurry.', q: 'How long should it count?', pick: 'secs' }] },
+  { e: '🙋', l: 'Class stuff', items: [
+    { t: 'poll', e: '🗳️', l: 'Vote', d: 'Ask a question and everyone picks an answer.', q: 'What do you want to ask?', key: 'question', ph: 'What is the best lunch?' },
+    { t: 'check', e: '✅', l: 'Checklist', d: 'A to-do list you can tick off.', q: 'What is your list called?', key: 'title', ph: 'Things to bring' }] },
+  { e: '➡️', l: 'A new page', items: [
+    { t: 'button', e: '➡️', l: 'Button to a new page', d: 'A button that opens another page of your app.', q: 'What is the new page called?', key: 'page', ph: 'Results', sugg: ['Results', 'About me', 'Play', 'Help'] },
+    { t: 'button', e: '⬅️', l: 'Back button', d: 'A button that goes back to the page before.', props: { label: 'Back', to: 'back' } }] },
+  { e: '⬜', l: 'Space', items: [
+    { t: 'space', e: '➖', l: 'Some space', d: 'A gap so things are not squished.' },
+    { t: 'empty', e: '⬜', l: 'Empty box', d: 'A box to fill in later.' }] }
 ];
-$('addGrid').innerHTML = ADDS.map(([e, l, c]) => `<button type="button" data-cmd="${esc(c)}"><span class="e">${e}</span>${esc(l)}</button>`).join('');
-$('addGrid').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const x = cur().sections.find(y => y.id === sel); if (x && x.type !== 'empty') sel = x.id;
-  checkpoint(); const r = interpretOne(b.dataset.cmd); render(); save(); checkEmpty(); suggest();
-  if (r) toast(r.split('. ')[0] + '.'); markDid('add');
-  if (innerWidth <= 900) openSide(false);
-};
+const AW = { step: 0, g: null, it: null, props: {} };
+function addReset() { Object.assign(AW, { step: 0, g: null, it: null, props: {} }); }
+function addWhere() {
+  const s = cur(), x = s.sections.find(y => y.id === sel), empty = s.sections.find(y => y.type === 'empty');
+  const w = [];
+  if (AW.it.t !== 'empty' && empty) w.push(['empty:' + empty.id, '⬜', 'In the empty box']);
+  w.push(['top', '⬆️', 'At the top']);
+  if (x && x.type !== 'empty' && s.sections.length > 1) w.push(['after:' + x.id, '👇', `Under the ${NAME[x.type].toLowerCase()} I picked`]);
+  w.push(['bottom', '⬇️', 'At the bottom']);
+  return w;
+}
+function renderAdd() {
+  const el = $('addFlow'), it = AW.it;
+  const head = (n, q) => `<div class="aTop">${AW.step ? '<button type="button" class="aBack">← Back</button>' : '<span></span>'}<span class="aDots">${[0, 1, 2].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span></div><h3 class="aQ">${q}</h3>`;
+  if (AW.step === 0) {
+    el.innerHTML = head(0, 'What do you want to add?') + `<div class="aBig">${ADD_GROUPS.map((g, k) => `<button type="button" data-k="${k}"><span class="e">${g.e}</span>${esc(g.l)}</button>`).join('')}</div>`;
+    el.querySelectorAll('.aBig button').forEach(b => b.onclick = () => { AW.g = ADD_GROUPS[+b.dataset.k]; AW.step = 1; renderAdd(); });
+  } else if (AW.step === 1) {
+    el.innerHTML = head(1, 'Which one?') + `<div class="aList">${AW.g.items.map((x, k) => `<button type="button" data-k="${k}"><span class="e">${x.e}</span><span><b>${esc(x.l)}</b><small>${esc(x.d)}</small></span></button>`).join('')}</div>`;
+    el.querySelectorAll('.aList button').forEach(b => b.onclick = () => { AW.it = AW.g.items[+b.dataset.k]; AW.props = { ...(AW.it.props || {}) }; AW.step = AW.it.q ? 2 : 3; renderAdd(); });
+  } else if (AW.step === 2) {
+    let body;
+    if (it.pick === 'sticker') body = `<div class="aEmoji">${STICKERS.map(e => `<button type="button" data-v="${e}">${e}</button>`).join('')}</div>`;
+    else if (it.pick === 'secs') body = `<div class="aBig three">${[[10, '10 seconds'], [30, '30 seconds'], [60, '1 minute']].map(([v, l]) => `<button type="button" data-v="${v}"><span class="e">⏱️</span>${l}</button>`).join('')}</div>`;
+    else body = `<form class="aAsk"><input class="bigInput" maxlength="80" placeholder="${esc(it.ph)}" aria-label="${esc(it.q)}"><button class="primary" type="submit">Next →</button></form>`
+      + (it.sugg ? `<div class="aSugg">${it.sugg.map(v => `<button type="button" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : '')
+      + `<button type="button" class="aSkip">Skip, I'll type it later</button>`;
+    el.innerHTML = head(1, esc(it.q)) + body;
+    const next = v => { if (v) AW.props[it.pick || it.key] = it.pick === 'secs' ? +v : v; AW.step = 3; renderAdd(); };
+    el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => next(b.dataset.v));
+    const f = el.querySelector('.aAsk'); if (f) { f.onsubmit = e => { e.preventDefault(); next(f.querySelector('input').value.trim()); }; if (!coarse) f.querySelector('input').focus(); }
+    const sk = el.querySelector('.aSkip'); if (sk) sk.onclick = () => next('');
+  } else if (AW.step === 3) {
+    const w = addWhere();
+    if (w.length === 1) { doAdd(w[0][0]); return; }
+    el.innerHTML = head(2, `Where should the ${esc(it.l.toLowerCase())} go?`) + `<div class="aList where">${w.map(([k, e, l]) => `<button type="button" data-k="${k}"><span class="e">${e}</span><span><b>${esc(l)}</b></span></button>`).join('')}</div>`;
+    el.querySelectorAll('.aList button').forEach(b => b.onclick = () => doAdd(b.dataset.k));
+  } else {
+    el.innerHTML = `<div class="aDone"><span class="e">🎉</span><h3 class="aQ">Your ${esc(it.l.toLowerCase())} is in your app!</h3><p class="say">${esc(AW.msg)}</p>
+      <div class="aRow"><button type="button" class="primary aMore">➕ Add something else</button>${innerWidth <= 900 ? '<button type="button" class="ghost aSee">👀 See my app</button>' : ''}</div></div>`;
+    el.querySelector('.aMore').onclick = () => { addReset(); renderAdd(); };
+    const see = el.querySelector('.aSee'); if (see) see.onclick = () => { openSide(false); addReset(); renderAdd(); };
+  }
+  const bk = el.querySelector('.aBack'); if (bk) bk.onclick = () => { AW.step = AW.step === 3 && !(AW.it && AW.it.q) ? 1 : AW.step - 1; renderAdd(); };
+}
+function doAdd(where) {
+  checkpoint();
+  const s = cur(), it = AW.it, p = { ...AW.props };
+  let tip = `${TAP} it any time to change it.`;
+  if (it.t === 'button' && !p.to) { const nm = p.page || ''; delete p.page; const ns = addScreen(nm); p.to = ns.id; p.label = nm ? cap(nm) : 'Next'; tip = `It opens a new page called “${ns.title}”. Find that page at the top to fill it in.`; }
+  if (it.t === 'text' && !p.text) tip = 'Tap the words to type your own.';
+  if (it.t === 'image') tip = `${TAP} the photo box to pick your picture.`;
+  if (it.t === 'quiz') tip = s.sections.some(x => x.type === 'score') ? 'Right answers add to your score.' : 'Add a score too, and right answers will count!';
+  if (it.t === 'poll') tip = 'Type the answers people can pick right on it.';
+  if (it.t === 'check') tip = 'Tap a line to write a thing to do.';
+  const box = it.t === 'empty' ? { id: uid(), type: 'empty' } : Object.assign({ id: uid(), type: it.t }, defaults(it.t), p);
+  const a = s.sections;
+  if (where.startsWith('empty:')) { const k = a.findIndex(x => x.id === where.slice(6)); a.splice(k, 1, box); }
+  else if (where === 'top') a.unshift(box);
+  else if (where.startsWith('after:')) a.splice(a.findIndex(x => x.id === where.slice(6)) + 1, 0, box);
+  else a.push(box);
+  justAdded.add(box.id); sel = box.id;
+  render(); save(); checkEmpty(); suggest(); markDid('add'); markDid(it.t);
+  AW.msg = tip; AW.step = 4; renderAdd();
+}
 function renderLook() {
   $('styleRow').innerHTML = [['serious', '🧭', 'Calm'], ['goofy', '🎮', 'Bouncy']].map(([k, e, l]) => `<button type="button" data-k="${k}" aria-pressed="${state.theme === k}"><span class="e">${e}</span>${l}</button>`).join('');
   $('palRow').innerHTML = Object.entries(PALS).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${(state.pal || 'classic') === k}"><span class="sw">${p.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${p.name}</button>`).join('');
@@ -870,11 +947,13 @@ function setTab(t) {
   document.querySelectorAll('.sTab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   document.querySelectorAll('.panel').forEach(p => p.hidden = p.dataset.panel !== t);
   if (t === 'look') renderLook();
+  if (t === 'add' && AW.step === 4) { addReset(); renderAdd(); }
   if (t === 'help') setTimeout(() => { $('msgs').scrollTop = $('msgs').scrollHeight; }, 0);
   openSide(innerWidth > 900 || !same);
 }
 function openSide(on) { document.querySelector('.side').classList.toggle('open', on); }
 document.querySelectorAll('.sTab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+renderAdd();
 function renderBadge() { const n = state.steps ? state.steps.filter(s => !s.done).length : 0; $('helpBadge').hidden = !n; $('helpBadge').textContent = n; }
 
 // ---------- Share: the whole app goes into the link, so any phone can open it ----------
@@ -1085,6 +1164,7 @@ function openEditor(t) {
   state.chat = state.chat || [];
   editor.reset(); editor.hist = []; $('msgs').innerHTML = ''; state.chat.forEach(drawMsg);
   render(); renderSteps(); renderBadge(); suggest(); save();
+  addReset(); renderAdd();
   tab = null; setTab(t || (state.steps && state.steps.some(s => !s.done) ? 'help' : 'add'));
   if (innerWidth <= 900 && t !== 'help') openSide(false);
 }
