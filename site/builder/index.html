@@ -35,6 +35,8 @@
     </div>
   </header>
 
+  <div id="tools" class="tools"><div id="tBar" class="tBar" role="toolbar" aria-label="Tools"></div><div id="tTray" class="tTray" hidden></div></div>
+
   <nav id="screens" class="screens" aria-label="Screens"></nav>
 
   <main class="stage">
@@ -43,11 +45,9 @@
 
   <aside class="side" aria-label="Tools">
     <div class="tabs" role="tablist">
-      <button class="sTab" role="tab" data-tab="add" aria-selected="true"><span class="e">➕</span><span>Add</span></button>
       <button class="sTab" role="tab" data-tab="look" aria-selected="false"><span class="e">🎨</span><span>Look</span></button>
       <button class="sTab" role="tab" data-tab="help" aria-selected="false"><span class="e">💬</span><span>Help</span><b id="helpBadge" class="badge" hidden></b></button>
     </div>
-    <div class="panel" id="pAdd" data-panel="add"><p class="pHint">Tap a box to put it in your app.</p><div id="addGrid" class="addGrid"></div></div>
     <div class="panel" id="pLook" data-panel="look" hidden>
       <p class="pLabel">Style</p><div id="styleRow" class="styleRow"></div>
       <p class="pLabel">Colours</p><div id="palRow" class="palRow"></div>
