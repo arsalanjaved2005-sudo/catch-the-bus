@@ -13,11 +13,11 @@ A phone-friendly guessing game: a real King County Metro bus is on Seattle's str
 Two ways to start:
 
 1. **Answer questions**: what is your app about, game or helper, what should it do, and a name and picture. The answers fill a phone screen with working boxes and a short "Your steps" list.
-2. **Pick a template**: 10 ready apps (blank app, blank game, bus tracker, guess the bus, class vote, to-do list, score keeper, fun facts, story, event) to change however you like.
+2. **Pick a template**: 15 ready apps (blank app, blank game, bus tracker, guess the bus, class vote, to-do list, scoreboard, fact cards, story, event, about me, science fair, trip planner, club page, game show) to change however you like.
 
 Then the student designs freely:
 
-- **➕ Add something**: a step-by-step helper, one easy question at a time: what kind of thing (words and pictures, buses and maps, game stuff, class stuff, a new page, space), which one (each with a one-line "what it does"), a quick detail (what it should say, how long the timer is, which sticker), and where it goes (top, bottom, under the box you picked, or into an empty box). 16 boxes in all.
+- **Toolbar along the top**: 8 menus (Words, Pictures, Buses & maps, Game, Class, Pages, Layout, Templates) with 40+ tools. One tap puts a tool in the app: into the empty box you picked, under the box you picked, or else into the first empty box. Pages has ready-made pages (Results, Game, Map, About me, Vote, Facts) that add the page and a button to it. Templates starts a new app from any of 15 templates.
 - **Box tools**: tap a box to recolour it, make it bigger or smaller, move it up or down, or remove it.
 - **🎨 Look**: Serious or Goofy style, and 6 colour themes.
 - **💬 Help**: only when they want it. Type what you want ("add a timer", "make the map bigger", "add a page called Results").

@@ -843,117 +843,126 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = fals
 
 
 // ---------- Side tools: Add / Look / Help ----------
-// Add something: one easy question at a time (what kind -> which one -> a quick detail -> where).
-const ADD_GROUPS = [
-  { e: '✏️', l: 'Words and pictures', items: [
-    { t: 'hero', e: '🏷️', l: 'Big title', d: 'Big words at the top, like a sign.', q: 'What should the title say?', key: 'title', ph: 'My awesome app' },
-    { t: 'text', e: '📝', l: 'Words', d: 'A sentence or two to explain things.', q: 'What should it say?', key: 'text', ph: 'This app helps you…' },
-    { t: 'card', e: '🃏', l: 'Fact card', d: 'A box with a fun fact or tip.', q: 'What is your fact or tip about?', key: 'title', ph: 'Did you know?' },
-    { t: 'image', e: '📷', l: 'Photo', d: 'A picture from your phone or computer.' },
-    { t: 'sticker', e: '😎', l: 'Sticker', d: 'A big emoji that bounces when you tap it.', q: 'Pick your sticker', pick: 'sticker' }] },
-  { e: '🚌', l: 'Buses and maps', items: [
-    { t: 'map', e: '🗺️', l: 'Bus map', d: 'A map showing real Seattle buses moving right now.', props: { buses: true } },
-    { t: 'list', e: '🚏', l: 'Buses near me', d: 'A list of the buses closest to you.' },
-    { t: 'stat', e: '🔢', l: 'Bus count', d: 'How many buses are on the road right now.' }] },
-  { e: '🎮', l: 'Game stuff', items: [
-    { t: 'quiz', e: '🎯', l: 'Guess the bus', d: 'A game: guess which bus route it is.' },
-    { t: 'score', e: '⭐', l: 'Score', d: 'Keeps points. Tap +1 to add one.' },
-    { t: 'timer', e: '⏱️', l: 'Timer', d: 'Counts down so players have to hurry.', q: 'How long should it count?', pick: 'secs' }] },
-  { e: '🙋', l: 'Class stuff', items: [
-    { t: 'poll', e: '🗳️', l: 'Vote', d: 'Ask a question and everyone picks an answer.', q: 'What do you want to ask?', key: 'question', ph: 'What is the best lunch?' },
-    { t: 'check', e: '✅', l: 'Checklist', d: 'A to-do list you can tick off.', q: 'What is your list called?', key: 'title', ph: 'Things to bring' }] },
-  { e: '➡️', l: 'A new page', items: [
-    { t: 'button', e: '➡️', l: 'Button to a new page', d: 'A button that opens another page of your app.', q: 'What is the new page called?', key: 'page', ph: 'Results', sugg: ['Results', 'About me', 'Play', 'Help'] },
-    { t: 'button', e: '⬅️', l: 'Back button', d: 'A button that goes back to the page before.', props: { label: 'Back', to: 'back' } }] },
-  { e: '⬜', l: 'Space', items: [
-    { t: 'space', e: '➖', l: 'Some space', d: 'A gap so things are not squished.' },
-    { t: 'empty', e: '⬜', l: 'Empty box', d: 'A box to fill in later.' }] }
+// ---------- Toolbar: every tool, one tap each ----------
+const TOOLS = [
+  { e: '✏️', l: 'Words', items: [
+    { e: '🏷️', l: 'Big title', d: 'Big words, like a sign', t: 'hero', p: { title: 'My title', text: '' } },
+    { e: '📝', l: 'Words', d: 'A sentence or two', t: 'text' },
+    { e: '📣', l: 'Big message', d: 'Large words in the middle', t: 'text', p: { text: 'Big news!', sz: 1.7, align: 'center' } },
+    { e: '🃏', l: 'Fact card', d: 'A box with a fact', t: 'card', p: { emoji: '🌍', title: 'Did you know?' } },
+    { e: '💡', l: 'Tip card', d: 'A helpful tip', t: 'card', p: { emoji: '💡', title: 'Tip' } },
+    { e: '⚠️', l: 'Warning card', d: 'Something to watch out for', t: 'card', p: { emoji: '⚠️', title: 'Watch out!', color: '#e5383b' } }] },
+  { e: '🖼️', l: 'Pictures', items: [
+    { e: '📷', l: 'Photo', d: 'A picture from your device', t: 'image' },
+    { e: '🖼️', l: 'Big photo', d: 'A tall picture', t: 'image', p: { h: 2 } },
+    { e: '😎', l: 'Sticker', d: 'A big emoji that bounces', t: 'sticker' },
+    { e: '🚀', l: 'Rocket sticker', d: 'Zoom!', t: 'sticker', p: { emoji: '🚀' } },
+    { e: '🏆', l: 'Trophy sticker', d: 'For winners', t: 'sticker', p: { emoji: '🏆' } }] },
+  { e: '🚌', l: 'Buses & maps', items: [
+    { e: '🗺️', l: 'Live bus map', d: 'Real buses moving now', t: 'map', p: { buses: true } },
+    { e: '🛰️', l: 'Satellite map', d: 'Photos from space', t: 'map' },
+    { e: '🛣️', l: 'Street map', d: 'Streets and names', t: 'map', p: { style: 'streets' } },
+    { e: '🌙', l: 'Night map', d: 'A dark map', t: 'map', p: { style: 'dark', buses: true } },
+    { e: '🚏', l: 'Buses near me', d: 'Closest buses to you', t: 'list' },
+    { e: '🔢', l: 'Bus count', d: 'How many buses are out', t: 'stat' }] },
+  { e: '🎮', l: 'Game', items: [
+    { e: '🎯', l: 'Guess the bus', d: 'A guessing game', t: 'quiz' },
+    { e: '⭐', l: 'Score', d: 'Keeps points', t: 'score' },
+    { e: '🔴', l: 'Team score', d: 'A score for a team', t: 'score', p: { label: 'Team Red', color: '#e5383b' } },
+    { e: '⚡', l: '10 sec timer', d: 'Super fast', t: 'timer', p: { secs: 10 } },
+    { e: '⏱️', l: '30 sec timer', d: 'Hurry up!', t: 'timer', p: { secs: 30 } },
+    { e: '⏳', l: '1 min timer', d: 'A full minute', t: 'timer', p: { secs: 60 } }] },
+  { e: '🙋', l: 'Class', items: [
+    { e: '🗳️', l: 'Vote', d: 'Everyone picks an answer', t: 'poll', p: { question: 'What do you like best?', options: ['', '', ''] } },
+    { e: '👍', l: 'Yes or no', d: 'A quick vote', t: 'poll', p: { question: 'Do you agree?', options: ['Yes', 'No'] } },
+    { e: '✅', l: 'Checklist', d: 'Things to tick off', t: 'check' },
+    { e: '🎒', l: 'What to bring', d: 'A packing list', t: 'check', p: { title: 'Bring', items: ['Lunch', 'Water', ''] } }] },
+  { e: '📄', l: 'Pages', items: [
+    { e: '➡️', l: 'Button to a new page', d: 'Opens a new page', t: 'button', newPage: 'Page' },
+    { e: '⬅️', l: 'Back button', d: 'Goes to the page before', t: 'button', p: { label: 'Back', to: 'back' } },
+    { e: '🏆', l: 'Results page', d: 'A ready page + button', page: 'results' },
+    { e: '🎮', l: 'Game page', d: 'A ready page + button', page: 'game' },
+    { e: '🗺️', l: 'Map page', d: 'A ready page + button', page: 'map' },
+    { e: '🙋', l: 'About me page', d: 'A ready page + button', page: 'about' },
+    { e: '🗳️', l: 'Vote page', d: 'A ready page + button', page: 'vote' },
+    { e: '💡', l: 'Facts page', d: 'A ready page + button', page: 'facts' }] },
+  { e: '📐', l: 'Layout', items: [
+    { e: '⬜', l: 'Empty box', d: 'Fill it in later', t: 'empty' },
+    { e: '➖', l: 'Space', d: 'A gap between things', t: 'space' }] },
+  { e: '🧩', l: 'Templates', tpl: true }
 ];
-const AW = { step: 0, g: null, it: null, props: {} };
-function addReset() { Object.assign(AW, { step: 0, g: null, it: null, props: {} }); }
-function addWhere() {
-  const s = cur(), x = s.sections.find(y => y.id === sel), empty = s.sections.find(y => y.type === 'empty');
-  const w = [];
-  if (AW.it.t !== 'empty' && empty) w.push(['empty:' + empty.id, '⬜', 'In the empty box']);
-  w.push(['top', '⬆️', 'At the top']);
-  if (x && x.type !== 'empty' && s.sections.length > 1) w.push(['after:' + x.id, '👇', `Under the ${NAME[x.type].toLowerCase()} I picked`]);
-  w.push(['bottom', '⬇️', 'At the bottom']);
-  return w;
-}
-function renderAdd() {
-  const el = $('addFlow'), it = AW.it;
-  const head = (n, q) => `<div class="aTop">${AW.step ? '<button type="button" class="aBack">← Back</button>' : '<span></span>'}<span class="aDots">${[0, 1, 2].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span></div><h3 class="aQ">${q}</h3>`;
-  if (AW.step === 0) {
-    el.innerHTML = head(0, 'What do you want to add?') + `<div class="aBig">${ADD_GROUPS.map((g, k) => `<button type="button" data-k="${k}"><span class="e">${g.e}</span>${esc(g.l)}</button>`).join('')}</div>`;
-    el.querySelectorAll('.aBig button').forEach(b => b.onclick = () => { AW.g = ADD_GROUPS[+b.dataset.k]; AW.step = 1; renderAdd(); });
-  } else if (AW.step === 1) {
-    el.innerHTML = head(1, 'Which one?') + `<div class="aList">${AW.g.items.map((x, k) => `<button type="button" data-k="${k}"><span class="e">${x.e}</span><span><b>${esc(x.l)}</b><small>${esc(x.d)}</small></span></button>`).join('')}</div>`;
-    el.querySelectorAll('.aList button').forEach(b => b.onclick = () => { AW.it = AW.g.items[+b.dataset.k]; AW.props = { ...(AW.it.props || {}) }; AW.step = AW.it.q ? 2 : 3; renderAdd(); });
-  } else if (AW.step === 2) {
-    let body;
-    if (it.pick === 'sticker') body = `<div class="aEmoji">${STICKERS.map(e => `<button type="button" data-v="${e}">${e}</button>`).join('')}</div>`;
-    else if (it.pick === 'secs') body = `<div class="aBig three">${[[10, '10 seconds'], [30, '30 seconds'], [60, '1 minute']].map(([v, l]) => `<button type="button" data-v="${v}"><span class="e">⏱️</span>${l}</button>`).join('')}</div>`;
-    else body = `<form class="aAsk"><input class="bigInput" maxlength="80" placeholder="${esc(it.ph)}" aria-label="${esc(it.q)}"><button class="primary" type="submit">Next →</button></form>`
-      + (it.sugg ? `<div class="aSugg">${it.sugg.map(v => `<button type="button" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : '')
-      + `<button type="button" class="aSkip">Skip, I'll type it later</button>`;
-    el.innerHTML = head(1, esc(it.q)) + body;
-    const next = v => { if (v) AW.props[it.pick || it.key] = it.pick === 'secs' ? +v : v; AW.step = 3; renderAdd(); };
-    el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => next(b.dataset.v));
-    const f = el.querySelector('.aAsk'); if (f) { f.onsubmit = e => { e.preventDefault(); next(f.querySelector('input').value.trim()); }; if (!coarse) f.querySelector('input').focus(); }
-    const sk = el.querySelector('.aSkip'); if (sk) sk.onclick = () => next('');
-  } else if (AW.step === 3) {
-    const w = addWhere();
-    if (w.length === 1) { doAdd(w[0][0]); return; }
-    el.innerHTML = head(2, `Where should the ${esc(it.l.toLowerCase())} go?`) + `<div class="aList where">${w.map(([k, e, l]) => `<button type="button" data-k="${k}"><span class="e">${e}</span><span><b>${esc(l)}</b></span></button>`).join('')}</div>`;
-    el.querySelectorAll('.aList button').forEach(b => b.onclick = () => doAdd(b.dataset.k));
-  } else {
-    el.innerHTML = `<div class="aDone"><span class="e">🎉</span><h3 class="aQ">Your ${esc(it.l.toLowerCase())} is in your app!</h3><p class="say">${esc(AW.msg)}</p>
-      <div class="aRow"><button type="button" class="primary aMore">➕ Add something else</button>${innerWidth <= 900 ? '<button type="button" class="ghost aSee">👀 See my app</button>' : ''}</div></div>`;
-    el.querySelector('.aMore').onclick = () => { addReset(); renderAdd(); };
-    const see = el.querySelector('.aSee'); if (see) see.onclick = () => { openSide(false); addReset(); renderAdd(); };
-  }
-  const bk = el.querySelector('.aBack'); if (bk) bk.onclick = () => { AW.step = AW.step === 3 && !(AW.it && AW.it.q) ? 1 : AW.step - 1; renderAdd(); };
-}
-function doAdd(where) {
-  checkpoint();
-  const s = cur(), it = AW.it, p = { ...AW.props };
-  let tip = `${TAP} it any time to change it.`;
-  if (it.t === 'button' && !p.to) { const nm = p.page || ''; delete p.page; const ns = addScreen(nm); p.to = ns.id; p.label = nm ? cap(nm) : 'Next'; tip = `It opens a new page called “${ns.title}”. Find that page at the top to fill it in.`; }
-  if (it.t === 'text' && !p.text) tip = 'Tap the words to type your own.';
-  if (it.t === 'image') tip = `${TAP} the photo box to pick your picture.`;
-  if (it.t === 'quiz') tip = s.sections.some(x => x.type === 'score') ? 'Right answers add to your score.' : 'Add a score too, and right answers will count!';
-  if (it.t === 'poll') tip = 'Type the answers people can pick right on it.';
-  if (it.t === 'check') tip = 'Tap a line to write a thing to do.';
-  const box = it.t === 'empty' ? { id: uid(), type: 'empty' } : Object.assign({ id: uid(), type: it.t }, defaults(it.t), p);
-  const a = s.sections;
-  if (where.startsWith('empty:')) { const k = a.findIndex(x => x.id === where.slice(6)); a.splice(k, 1, box); }
-  else if (where === 'top') a.unshift(box);
-  else if (where.startsWith('after:')) a.splice(a.findIndex(x => x.id === where.slice(6)) + 1, 0, box);
-  else a.push(box);
+const PAGE_TPLS = {
+  results: { title: 'Results', btn: 'See results', secs: [{ type: 'sticker', emoji: '🏆' }, { type: 'text', text: 'Great job!', sz: 1.6, align: 'center' }, { type: 'score', label: 'Final score' }] },
+  game: { title: 'Game', btn: 'Play', secs: [{ type: 'quiz' }, { type: 'score' }, { type: 'timer', secs: 60 }] },
+  map: { title: 'Map', btn: 'See the map', secs: [{ type: 'map', buses: true }, { type: 'list' }] },
+  about: { title: 'About me', btn: 'About me', secs: [{ type: 'sticker', emoji: '👋' }, { type: 'card', emoji: '🙋', title: 'Hi, I am…', text: 'Write about you here.' }, { type: 'card', emoji: '❤️', title: 'Things I love', text: '' }] },
+  vote: { title: 'Vote', btn: 'Vote now', secs: [{ type: 'poll', question: 'What do you think?', options: ['', '', ''] }] },
+  facts: { title: 'Facts', btn: 'Fun facts', secs: [{ type: 'card', emoji: '🌍', title: 'Fact 1', text: '' }, { type: 'card', emoji: '🚀', title: 'Fact 2', text: '' }, { type: 'card', emoji: '🐙', title: 'Fact 3', text: '' }] }
+};
+const mkSec = (type, p = {}) => type === 'empty' ? emptySec() : Object.assign({ id: uid(), type }, defaults(type), JSON.parse(JSON.stringify(p)));
+// A new box fills the empty box you picked, goes under the box you picked, or else fills the first empty box (or goes at the bottom).
+function placeSec(box) {
+  const a = cur().sections, x = a.find(y => y.id === sel);
+  if (x && x.type === 'empty' && box.type !== 'empty') a.splice(a.indexOf(x), 1, box);
+  else if (x) a.splice(a.indexOf(x) + 1, 0, box);
+  else { const e = box.type !== 'empty' && a.find(y => y.type === 'empty'); if (e) a.splice(a.indexOf(e), 1, box); else a.push(box); }
   justAdded.add(box.id); sel = box.id;
-  render(); save(); checkEmpty(); suggest(); markDid('add'); markDid(it.t);
-  AW.msg = tip; AW.step = 4; renderAdd();
 }
+function useTool(it) {
+  checkpoint();
+  let msg;
+  if (it.page) {
+    const pt = PAGE_TPLS[it.page], ns = addScreen(pt.title);
+    ns.sections = pt.secs.map(({ type, ...p }) => mkSec(type, p)).concat([mkSec('button', { label: 'Back', to: 'back' })]);
+    placeSec(mkSec('button', { label: pt.btn, to: ns.id }));
+    msg = `Added a “${pt.title}” page and a button to open it.`;
+  } else if (it.newPage) {
+    const ns = addScreen(); placeSec(mkSec('button', { label: 'Next', to: ns.id }));
+    msg = `Added a button that opens “${ns.title}”. Tap the button's words to rename it.`;
+  } else { placeSec(mkSec(it.t, it.p)); msg = `Added: ${it.l}. ${TAP} it to change it.`; }
+  render(); save(); checkEmpty(); suggest(); markDid('add'); markDid(it.t || 'button');
+  toast(msg); closeTray();
+}
+let trayOpen = null;
+function renderTools() {
+  $('tBar').innerHTML = TOOLS.map((g, k) => `<button type="button" class="tCat" data-k="${k}" aria-expanded="${trayOpen === k}"><span class="e">${g.e}</span><span>${esc(g.l)}</span><svg class="car" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('');
+  $('tBar').querySelectorAll('.tCat').forEach(b => b.onclick = () => { const k = +b.dataset.k; trayOpen === k ? closeTray() : openTray(k); });
+}
+function openTray(k) {
+  trayOpen = k; renderTools(); const g = TOOLS[k], tr = $('tTray');
+  if (g.tpl) {
+    tr.innerHTML = `<p class="tHint">Start a new app from a template. This app stays saved under “Keep building”.</p><div class="tGrid tpl">${TPLS.map(t => `<button type="button" class="tItem" data-id="${t.id}"><span class="e">${t.e}</span><span><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></span></button>`).join('')}</div>`;
+    tr.querySelectorAll('.tItem').forEach(b => b.onclick = () => { save(true); closeTray(); editor.reset(); fromTemplate(TPLS.find(t => t.id === b.dataset.id)); });
+  } else {
+    const x = cur().sections.find(y => y.id === sel);
+    tr.innerHTML = `<p class="tHint">${x ? (x.type === 'empty' ? 'Tap a tool to fill the empty box you picked.' : `Tap a tool to put it under the ${NAME[x.type].toLowerCase()} you picked.`) : 'Tap a tool to put it in your app.'}</p><div class="tGrid">${g.items.map((it, j) => `<button type="button" class="tItem" data-j="${j}"><span class="e">${it.e}</span><span><b>${esc(it.l)}</b><small>${esc(it.d)}</small></span></button>`).join('')}</div>`;
+    tr.querySelectorAll('.tItem').forEach(b => b.onclick = () => useTool(g.items[+b.dataset.j]));
+  }
+  tr.hidden = false;
+  const btn = $('tBar').querySelector(`[data-k="${k}"]`); if (btn) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function closeTray() { trayOpen = null; $('tTray').hidden = true; renderTools(); }
+document.addEventListener('pointerdown', e => { if (trayOpen != null && !e.target.closest('#tools')) closeTray(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && trayOpen != null) closeTray(); });
+renderTools();
 function renderLook() {
   $('styleRow').innerHTML = [['serious', '🧭', 'Calm'], ['goofy', '🎮', 'Bouncy']].map(([k, e, l]) => `<button type="button" data-k="${k}" aria-pressed="${state.theme === k}"><span class="e">${e}</span>${l}</button>`).join('');
   $('palRow').innerHTML = Object.entries(PALS).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${(state.pal || 'classic') === k}"><span class="sw">${p.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${p.name}</button>`).join('');
   $('styleRow').querySelectorAll('button').forEach(b => b.onclick = () => { checkpoint(); state.theme = b.dataset.k; editor.reset(); render(); renderLook(); save(); markDid('look'); });
   $('palRow').querySelectorAll('button').forEach(b => b.onclick = () => { checkpoint(); state.pal = b.dataset.k; editor.refresh(); renderLook(); save(); markDid('look'); });
 }
-let tab = 'add';
+let tab = 'help';
 function setTab(t) {
   const same = t === tab && $('app').querySelector('.side').classList.contains('open');
   tab = t;
   document.querySelectorAll('.sTab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   document.querySelectorAll('.panel').forEach(p => p.hidden = p.dataset.panel !== t);
   if (t === 'look') renderLook();
-  if (t === 'add' && AW.step === 4) { addReset(); renderAdd(); }
   if (t === 'help') setTimeout(() => { $('msgs').scrollTop = $('msgs').scrollHeight; }, 0);
   openSide(innerWidth > 900 || !same);
 }
 function openSide(on) { document.querySelector('.side').classList.toggle('open', on); }
 document.querySelectorAll('.sTab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
-renderAdd();
 function renderBadge() { const n = state.steps ? state.steps.filter(s => !s.done).length : 0; $('helpBadge').hidden = !n; $('helpBadge').textContent = n; }
 
 // ---------- Share: the whole app goes into the link, so any phone can open it ----------
@@ -1054,7 +1063,12 @@ const TPLS = [
   { id: 'score', e: '🏆', name: 'Scoreboard', desc: 'Two teams, one timer.', theme: 'goofy', pal: 'sunset', title: 'Scoreboard', emoji: '🏆', text: 'Who will win?', cmds: [{ type: 'score', label: 'Team A' }, { type: 'score', label: 'Team B', color: '#7b2cbf' }, 'Add a 60 second timer'] },
   { id: 'facts', e: '💡', name: 'Fact cards', desc: 'Teach people about your topic.', theme: 'serious', pal: 'classic', title: 'Fun Facts', emoji: '💡', text: 'Things you might not know.', cmds: [{ type: 'card', emoji: '🌍', title: 'Fact 1', text: 'Write a fact here.' }, { type: 'card', emoji: '🚀', title: 'Fact 2', text: 'Write another fact.' }, { type: 'card', emoji: '🐙', title: 'Fact 3', text: 'One more!' }] },
   { id: 'story', e: '📖', name: 'Story', desc: 'Pages that go on to the next part.', theme: 'goofy', pal: 'night', title: 'My Story', emoji: '📖', text: 'Once upon a time…', cmds: [{ type: 'sticker', emoji: '🚀' }, { type: 'text', text: 'Write the start of your story here.' }, { type: 'button', label: 'Next part', to: 'new:Part 2' }] },
-  { id: 'event', e: '🎪', name: 'Event', desc: 'Countdown and what to bring.', theme: 'serious', pal: 'sunset', title: 'Field Trip', emoji: '🎪', text: 'Everything you need to know.', cmds: [{ type: 'card', emoji: '📍', title: 'When and where', text: 'Friday, 9 AM, at the front door.' }, { type: 'check', title: 'Bring', items: ['Lunch', 'Water', 'Jacket'] }, 'Add a 10 minute timer'] }
+  { id: 'event', e: '🎪', name: 'Event', desc: 'Countdown and what to bring.', theme: 'serious', pal: 'sunset', title: 'Field Trip', emoji: '🎪', text: 'Everything you need to know.', cmds: [{ type: 'card', emoji: '📍', title: 'When and where', text: 'Friday, 9 AM, at the front door.' }, { type: 'check', title: 'Bring', items: ['Lunch', 'Water', 'Jacket'] }, 'Add a 10 minute timer'] },
+  { id: 'about', e: '👋', name: 'About me', desc: 'Show who you are and what you love.', theme: 'goofy', pal: 'candy', title: 'All About Me', emoji: '👋', text: 'Hi! This is me.', cmds: [{ type: 'card', emoji: '🙋', title: 'My name is…', text: 'Write about you.' }, { type: 'card', emoji: '❤️', title: 'Things I love', text: 'Games, pizza, …' }, { type: 'poll', question: 'Guess my favourite colour!', options: ['Red', 'Blue', 'Green'] }] },
+  { id: 'science', e: '🔬', name: 'Science fair', desc: 'Question, guess, results, vote.', theme: 'serious', pal: 'forest', title: 'My Experiment', emoji: '🔬', text: 'What I wanted to find out.', cmds: [{ type: 'card', emoji: '❓', title: 'My question', text: '' }, { type: 'card', emoji: '🤔', title: 'My guess', text: '' }, { type: 'card', emoji: '📊', title: 'What happened', text: '' }, { type: 'poll', question: 'Did my guess come true?', options: ['Yes', 'No'] }] },
+  { id: 'trip', e: '🗺️', name: 'Trip planner', desc: 'Map, nearby buses, what to bring.', theme: 'serious', pal: 'ocean', title: 'Trip Planner', emoji: '🗺️', text: 'Get there on time.', cmds: ['Add a map with live buses', 'Add a list of buses near me', { type: 'check', title: 'Bring', items: ['Bus pass', 'Water', 'Snack'] }] },
+  { id: 'club', e: '⚽', name: 'Club page', desc: 'Meeting info, vote, sign up.', theme: 'goofy', pal: 'sunset', title: 'Our Club', emoji: '⚽', text: 'Everyone is welcome!', cmds: [{ type: 'card', emoji: '📅', title: 'We meet', text: 'Tuesdays after school.' }, { type: 'poll', question: 'What should we do next?', options: ['', '', ''] }, { type: 'button', label: 'Join us', to: 'new:Join' }] },
+  { id: 'quizshow', e: '🎤', name: 'Game show', desc: 'Two pages: play, then results.', theme: 'goofy', pal: 'night', title: 'Game Show', emoji: '🎤', text: 'Are you ready?', cmds: [{ type: 'quiz' }, { type: 'score' }, { type: 'timer', secs: 30 }, { type: 'button', label: 'See results', to: 'new:Results' }] }
 ];
 function tplMini(t) {
   const p = PALS[t.pal] || {}, hb = p['--hBg'] || (t.theme === 'goofy' ? '#ff5d8f' : '#fff'), bg = p['--sBg'] || (t.theme === 'goofy' ? '#fff4d6' : '#f6f7fb');
@@ -1074,8 +1088,8 @@ function fromTemplate(t) {
     sel = null;
   }
   state.cur = scr.id; justAdded.clear();
-  openEditor('add');
-  say(`Here's your ${t.name.toLowerCase()} app. Change anything! Tap a box to change it, or use ➕ Add to put in more. Ask me here if you get stuck.`);
+  openEditor();
+  say(`Here's your ${t.name.toLowerCase()} app. Change anything! Tap a box to change it, or use the tools at the top to put in more. Ask me here if you get stuck.`);
 }
 function wiz() {
   const el = $('wiz'), N = 4, dots = `<div class="dots">${Array.from({ length: N }, (_, i) => `<i class="${i <= W.step ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -1164,8 +1178,7 @@ function openEditor(t) {
   state.chat = state.chat || [];
   editor.reset(); editor.hist = []; $('msgs').innerHTML = ''; state.chat.forEach(drawMsg);
   render(); renderSteps(); renderBadge(); suggest(); save();
-  addReset(); renderAdd();
-  tab = null; setTab(t || (state.steps && state.steps.some(s => !s.done) ? 'help' : 'add'));
+  tab = null; setTab(t || (state.steps && state.steps.some(s => !s.done) ? 'help' : (innerWidth > 900 ? 'help' : 'look')));
   if (innerWidth <= 900 && t !== 'help') openSide(false);
 }
 $('bHome').onclick = () => { save(true); editor.reset(); $('app').hidden = true; $('start').hidden = false; W.step = -1; wiz(); };
