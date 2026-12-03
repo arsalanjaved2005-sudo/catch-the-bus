@@ -40,9 +40,13 @@ jobs:
           mkdir -p out && python scripts/build_data.py --static gtfs.zip --out out/data.json
           ls -la out/arrivals | head -5; du -sh out/arrivals out/stops.json
           python - <<'PY'
-          import json, glob
+          import json, glob, datetime, zoneinfo
           n = sum(len(json.load(open(f))["stops"]) for f in glob.glob("out/arrivals/*.json"))
           print("stops with arrivals:", n)
           s = json.load(open("out/arrivals/0.json"))["stops"]; k = next(iter(s)); print("sample", k, s[k][:3])
-          assert n > 3000, n
+          hr = datetime.datetime.now(zoneinfo.ZoneInfo("America/Los_Angeles")).hour
+          # Late at night only a few buses run, so the bar is lower then
+          need = 3000 if 7 <= hr <= 21 else 100
+          print("Seattle hour", hr, "need", need)
+          assert n > need, n
           PY
