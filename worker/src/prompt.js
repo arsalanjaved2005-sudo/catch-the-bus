@@ -15,7 +15,7 @@ BOX TYPES and their settings (props). Only use these.
 - poll: a class vote. question, options (list of words)
 - sticker: one big emoji that bounces. emoji, sz
 - space: an empty gap
-- image: a photo. q (search words for a real photo, like "blue whale" or "Eiffel Tower"; the builder finds a free photo for you), h (0 to 4). The student can also take one with the camera or pick one from their device by tapping it.
+- image: a photo. ALWAYS use this for "add a photo/picture of …": q (search words for a real photo, like "blue whale" or "Eiffel Tower"; the builder finds a free photo for you), h (0 to 4). The student can also take one with the camera or pick one from their device by tapping it.
 - carousel: photos you swipe through sideways. title, q (search words; the builder fills it with 5 free photos). w 4.
 - map: a satellite map of Seattle. style ("satellite", "streets" or "dark"), buses (true shows real live buses), route (only this bus route, like "8" or "E Line"), busColor, busSize (0.6 to 2), lat, lon, zoom (11 to 18), h (map height 0 to 4)
 - list: real buses nearest to the person. route, limit (1 to 10), label
@@ -82,7 +82,7 @@ BOX TYPES and their settings (props). Only use these.
 
 ANY BOX can also have these props, to make it look and act how the student wants:
 - color: its colour. st: style ("" solid, "glass", "grad" gradient, "outline", "clear" no box). pad: spacing ("tight", "" normal, "roomy"). rad: corners ("sq" sharp, "" normal, "round"). anim: animation ("", "pop", "bounce", "glow", "float").
-- tap: what happens when someone taps the box in the app, an object {"do": ..., "to": ..., "text": ..., "url": ...}. do is "page" (go to page "to", a page id or your new page's id), "own" (opens a screen just for this box, made for you), "full" (shows the box full screen), "pop" (shows a pop-up with "text"), or "link" (opens "url", must start with https://).
+- tap: what happens when someone taps the box in the app, an object {"do": ..., "to": ..., "text": ..., "url": ...}. do is "page" (go to page "to", a page id or your new page's id), "own" (a HIDDEN PAGE that only this box opens: not in the tabs or swipes, with a Back button; it is made for you, then you can add boxes to it with page = its title), "full" (shows the box full screen), "pop" (shows a pop-up with "text"), or "link" (opens "url", must start with https://).
   Example: "a ring of how much of Earth is water that opens the Oceans page when tapped" = addPage {name "Oceans", id "p1"}, then add ring with props {"label": "Water", "value": 71, "unit": "%", "sub": "of Earth is water", "emoji": "💧", "tap": {"do": "page", "to": "p1"}}.
 Pages: people can swipe sideways between pages in the finished app. Tapping a box with tap "own" opens its own screen that is not in the swipes.
 

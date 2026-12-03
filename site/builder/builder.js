@@ -609,7 +609,7 @@ class Screen {
 const editor = new Screen($('screen'), 'edit');
 function render() { editor.show(cur().id); renderScreens(); if (document.activeElement !== $('projName')) $('projName').value = state.name; }
 function renderScreens() {
-  $('screens').innerHTML = state.screens.map(s => `<button class="scrBtn${s.own ? ' own' : ''}" type="button" data-id="${s.id}" aria-current="${s.id === cur().id}"><i class="ic"></i><span>${s.own ? '↳ ' : ''}${esc(s.title)}</span></button>`).join('') + '<button class="addScr" id="bAddScr" type="button">+ Page</button>';
+  $('screens').innerHTML = state.screens.map(s => `<button class="scrBtn${s.own ? ' own' : ''}" type="button" data-id="${s.id}" aria-current="${s.id === cur().id}"><i class="ic"></i><span>${s.own ? '🔒 ' : ''}${esc(s.title)}</span></button>`).join('') + '<button class="addScr" id="bAddScr" type="button">+ Page</button>';
   $('screens').querySelectorAll('.scrBtn').forEach(b => b.onclick = () => editor.go(b.dataset.id, true));
   $('bAddScr').onclick = () => run('Add a new page');
 }
@@ -803,6 +803,8 @@ function interpretOne(raw) {
     put('weather', { place, view, ...(view === 'now' ? {} : { w: 4 }) }, /\b(this|it)\b/.test(t));
     return `Here's the live weather in ${place}${view === 'past' ? ' with the last 7 days' : view === 'next' ? ' with the next 7 days' : ''}. It updates by itself!`;
   }
+  const pic = raw.match(/\b(?:photo|picture|pic|image)s?\s+of\s+(?:an?\s+|the\s+|my\s+)?([^.!?,]{2,60})/i);
+  if (pic && /\b(add|make|put|want|need|give|show|insert|find|get)\b/.test(t)) { const x = put('image', { q: pic[1].trim(), h: 1 }); setTimeout(() => PhotoPick.fill(findSec(x.id)), 0); return `Finding a photo of ${pic[1].trim()}… You can also ${TAP.toLowerCase()} it to take a photo or pick your own.`; }
   const WWORDS = [['ring', /\b(ring|gauge|progress bar|percent(age)?)\b/], ['streak', /\bstreak\b/], ['level', /\b(xp|level up|levels?)\b/], ['leader', /\bleader ?board\b/], ['spin', /\b(spin(ner)?|wheel)\b/], ['dice', /\b(dice|die)\b/], ['coin', /\bcoin\b/], ['mood', /\b(mood|feelings?)\b/], ['flash', /\bflash ?cards?\b/], ['quote', /\bquote\b/], ['clock', /\b(world )?clock\b/], ['carousel', /\b(swipe|carousel|slideshow|photos)\b/], ['sketch', /\b(draw(ing)?|sketch|doodle)\b/]];
   const wk = window.WIDGETS && (/\b(add|make|put|want|need|give|create|build)\b/.test(t) || /^\s*(let me |i want to )?(draw|sketch|doodle)\b/.test(t)) && !/\b(bigger|smaller|colou?r|move|delete|remove|hide|rename)\b/.test(t) && (WWORDS.find(([, re]) => re.test(t)) || [])[0];
   if (wk) { const x = put(wk, wk === 'carousel' ? {} : {}); if (wk === 'carousel') setTimeout(() => PhotoPick.open(x.id, 'add'), 300); if (wk === 'sketch') { setTimeout(() => drawBox(x.id), 300); return 'Draw anything you like! Tap Done when you finish.'; } return `Added ${WIDGETS.info[wk].e} ${WIDGETS.info[wk].name}. ${TAP} it, then ✏️ to change the words, colour, size and what a tap does.`; }
@@ -1539,6 +1541,7 @@ function wiz() {
         <button class="way" type="button" data-w="q"><span class="e">🪄</span><span><b>Describe my idea</b><span>Tell me your idea, I'll set it up, then you change anything.</span></span></button>
         <button class="way" type="button" data-w="t"><span class="e">🧩</span><span><b>Pick a template</b><span>Start from a game, a vote, a tracker and more.</span></span></button>
         <button class="way" type="button" data-w="b"><span class="e">✏️</span><span><b>Start with a blank app</b><span>Design it all yourself.</span></span></button>
+        <a class="way" href="free/"><span class="e">🎨</span><span><b>Free design <small class="newTag">New</small></b><span>Text boxes, fonts, shapes and pictures anywhere. No phone frame.</span></span></a>
       </div>${apps.length ? `<p class="pLabel" style="margin-top:22px">Keep building</p><div class="ideas">${apps.map(a => `<button type="button" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>` : ''}`;
     el.querySelectorAll('.way').forEach(b => b.onclick = () => { const w = b.dataset.w; if (w === 'me' || w === 'proj') return QuickStart.open(w === 'me' ? 'personal' : 'project'); if (w === 'q') W.step = 0; else if (w === 't') W.step = -2; else return fromTemplate(tplById('blank-app')); wiz(); });
     el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { state = allApps()[b.dataset.id]; openEditor(); });

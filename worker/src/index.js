@@ -104,13 +104,23 @@ async function limit(env, req, device, kind) {
 
 // ---------- Picture search (Openverse: free-to-use photos, grown-up pictures filtered out) ----------
 const BLOCK = /\b(nude|naked|nsfw|sex|porn|gore|blood|corpse|dead body|kill|gun|weapon|drug|beer|wine|vodka|cigarette|bikini|lingerie)\w*/i;
+// Backup: the main photo of matching Wikipedia articles
+async function wiki(q, n) {
+  try {
+    const r = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=${Math.min(20, n + 4)}&prop=pageimages&piprop=thumbnail|original&pithumbsize=500`, { headers: { 'User-Agent': 'app-builder-for-kids/1.0' } });
+    if (!r.ok) return { pics: [], error: 'wiki_' + r.status };
+    const d = await r.json();
+    return { pics: Object.values((d.query || {}).pages || {}).sort((a, b) => a.index - b.index).filter(p => p.original && /\.(jpe?g|png|webp)$/i.test(p.original.source) && !BLOCK.test(p.title)).slice(0, n).map(p => ({ src: p.original.source, thumb: p.thumbnail ? p.thumbnail.source : '', title: clip(p.title, 80), by: 'Wikipedia', lic: '' })) };
+  } catch { return { pics: [], error: 'wiki_offline' }; }
+}
 async function pics(url, env) {
   const q = clip(url.searchParams.get('q'), 80).replace(/[^\p{L}\p{N}\s'-]/gu, ' ').trim();
   const n = Math.min(20, num(url.searchParams.get('n'), 12));
   if (!q || BLOCK.test(q)) return { pics: [] };
   const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${n}&mature=false`, { headers: { 'User-Agent': 'app-builder-for-kids/1.0', Accept: 'application/json' }, cf: { cacheTtl: 86400, cacheEverything: true } });
-  if (!r.ok) return { pics: [], error: 'search_' + r.status };
+  if (!r.ok) return wiki(q, n);
   const d = await r.json();
+  const list = (d.results || []).length ? null : await wiki(q, n); if (list) return list;
   return { pics: (d.results || []).filter(p => p.url && !p.mature && !BLOCK.test(`${p.title || ''} ${(p.tags || []).map(t => t.name).join(' ')}`)).map(p => ({ src: p.url, thumb: p.thumbnail || '', title: clip(p.title, 80), by: clip(p.creator, 60), lic: String(p.license || '').toUpperCase() })) };
 }
 

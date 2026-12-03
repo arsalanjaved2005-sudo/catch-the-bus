@@ -708,3 +708,10 @@ button svg{width:18px;height:18px;flex:none}
 .qsLook.lk-serious{background:#fff;color:#222}
 .qsLook[aria-pressed="true"]{outline:3px solid #ff5a36;outline-offset:2px}
 .wizNav button:disabled{opacity:.45;pointer-events:none}
+
+/* Link to the free design editor (free/) */
+.freeLink{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:12px;color:inherit;text-decoration:none;font-weight:600;white-space:nowrap}
+.freeLink small{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;background:var(--spark);color:#fff;border-radius:99px;padding:2px 6px}
+@media (max-width:700px){.freeLink span,.freeLink small{display:none}}
+a.way{color:inherit;text-decoration:none;display:flex;align-items:center;font-weight:600}
+.newTag{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;background:var(--spark);color:#fff;border-radius:99px;padding:2px 6px;vertical-align:middle}
