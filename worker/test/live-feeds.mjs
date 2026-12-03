@@ -22,6 +22,10 @@ await check('prices stocks', true, () => getPrices(['AAPL', 'MSFT', 'NVDA'], '1m
 await check('prices 1 day', true, () => getPrices(['SPY'], '1d', {}), r => [r.data.items && r.data.items[0].pts && r.data.items[0].pts.length > 5, (r.data.items || []).map(i => `${i.sym} ${i.price ?? i.error} ${i.change?.toFixed?.(2)}%`).join('')]);
 await check('feed reddit (often blocked)', false, () => getFeed('reddit.com/r/udub'), r => [r.data.items && r.data.items.length, r.data.error || r.data.name]);
 await check('prices crypto', false, () => getPrices(['BTC', 'ETH'], '5d', {}), r => [r.data.items && r.data.items.every(i => i.price), (r.data.items || []).map(i => `${i.sym} ${i.price ?? i.error}`).join(' · ')]);
+// Cloudflare is often turned away by CoinGecko, so the Yahoo backup for crypto must work
+{ const realFetch = globalThis.fetch; globalThis.fetch = (u, o) => String(u).includes('coingecko') ? Promise.resolve(new Response('busy', { status: 429 })) : realFetch(u, o);
+  await check('crypto backup (Yahoo)', true, () => getPrices(['BTC', 'ETH'], '1d', {}), r => [r.data.items && r.data.items.every(i => i.price && i.crypto && i.pts.length > 5), (r.data.items || []).map(i => `${i.sym} ${i.price ?? i.error}`).join(' · ')]);
+  globalThis.fetch = realFetch; }
 
 for (const what of ['space', 'word', 'quote']) await check('daily ' + what, true, () => getDaily(what, {}), r => [r.status === 200 && (r.data.title || r.data.text), r.data.error || `${r.data.title || ''} · ${(r.data.text || '').slice(0, 60)} ${r.data.img ? '· img ok' : ''}`]);
 

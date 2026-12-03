@@ -3,7 +3,8 @@
 import { parseNews } from './feeds.js';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; AppBuilder-Dashboard/1.0)', Accept: '*/*' };
-const get = (url, ttl, extra = {}) => fetch(url, { headers: { ...UA, ...extra }, redirect: 'follow', cf: { cacheTtl: ttl, cacheEverything: true } });
+// Give up after 10 seconds so one slow site never makes a box hang
+const get = (url, ttl, extra = {}) => fetch(url, { headers: { ...UA, ...extra }, redirect: 'follow', signal: AbortSignal.timeout(10000), cf: { cacheTtl: ttl, cacheEverything: true } });
 const ok = (data) => ({ status: 200, data });
 const bad = (error, status = 400) => ({ status, data: { error } });
 
@@ -134,8 +135,14 @@ async function stock(sym, range, env) {
 async function coin(sym, range) {
   const id = COINS[sym.toLowerCase()] || sym.toLowerCase();
   const days = { '1d': 1, '5d': 5, '1m': 30, '6m': 180, '1y': 365 }[range] || 30;
-  const r = await get(`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${days}`, 300, { Accept: 'application/json' });
-  if (!r.ok) return { sym: sym.toUpperCase(), error: r.status === 404 ? 'not_found' : 'busy' };
+  const r = await get(`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${days}`, 300, { Accept: 'application/json' }).catch(() => null);
+  if (!r || !r.ok) {
+    // CoinGecko often turns away shared servers: use Yahoo's crypto prices (e.g. BTC-USD) instead
+    const tick = (COINS[sym.toLowerCase()] ? sym : Object.keys(COINS).find(k => COINS[k] === id) || sym).toUpperCase();
+    const y = await stock(`${tick}-USD`, range).catch(() => null);
+    if (y && !y.error) return { ...y, sym: tick, name: id.replace(/-\d+$/, '').replace(/^\w/, c => c.toUpperCase()), crypto: true };
+    return { sym: sym.toUpperCase(), error: r && r.status === 404 ? 'not_found' : 'busy' };
+  }
   const d = await r.json(), pts = thin((d.prices || []).map(p => [p[0], +(+p[1]).toPrecision(6)]));
   if (!pts.length) return { sym: sym.toUpperCase(), error: 'not_found' };
   const price = pts[pts.length - 1][1], base = pts[0][1];
@@ -154,8 +161,8 @@ export async function getDaily(kind, env) {
     const r = await get(`https://api.nasa.gov/planetary/apod?api_key=${env && env.NASA_KEY || 'DEMO_KEY'}&thumbs=true`, 3600).catch(() => null);
     if (!r || !r.ok) {
       // Backup: NASA's Image of the Day feed (no key needed)
-      const f = await get('https://www.nasa.gov/feeds/iotd-feed/', 3600);
-      if (!f.ok) return bad('nasa_down', 502);
+      const f = await get('https://www.nasa.gov/feeds/iotd-feed/', 3600).catch(() => null);
+      if (!f || !f.ok) return bad('nasa_down', 502);
       const x = await f.text(), it = parseNews(x, 1)[0], body = (x.match(/<item[\s\S]*?<\/item>/i) || [''])[0];
       const img = (body.match(/<enclosure[^>]+url=["']([^"']+)["']/i) || body.match(/<media:content[^>]+url=["']([^"']+)["']/i) || body.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1] || '';
       if (!it) return bad('nasa_down', 502);
