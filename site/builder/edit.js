@@ -208,6 +208,7 @@ const EditPanel = {
     const field = ([k, l, kind, opts]) => {
       const v = x[k];
       if (kind === 'seg') return `<label class="wF"><span>${l}</span>${segHtml('f:' + k, opts, v)}</label>`;
+      if (kind === 'pick') return `<label class="wF"><span>${l}</span><select data-k="${k}">${opts.map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(([ov, ol]) => `<option value="${esc(ov)}"${ov === v ? ' selected' : ''}>${esc(ol)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
       if (kind === 'long') return `<label class="wF"><span>${l}</span><textarea data-k="${k}" rows="3" maxlength="500">${esc(v)}</textarea></label>`;
       if (kind === 'list') return `<label class="wF"><span>${l} <small>one per line</small></span><textarea data-k="${k}" data-list="1" rows="4">${esc((v || []).join('\n'))}</textarea></label>`;
       if (kind === 'emoji') return `<label class="wF"><span>${l}</span><div class="wEmo"><input data-k="${k}" value="${esc(v)}" maxlength="8">${WEMO.map(e => `<button type="button" data-emo="${k}">${e}</button>`).join('')}</div></label>`;

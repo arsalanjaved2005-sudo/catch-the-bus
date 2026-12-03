@@ -9,7 +9,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM } from './prompt.js';
 import { getNews, getCanvas } from './feeds.js';
-import { getFeed, getSports, getPrices, getDaily } from './more.js';
+import { getFeed, getTopic, getSports, getPrices, getDaily } from './more.js';
 
 const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'wxnow', 'daylight', 'goals', 'countdown', 'flags', 'due', 'news', 'today', 'cal', 'feed', 'sports', 'stocks', 'daily', 'busstop', 'todo', 'water', 'sleep', 'habits', 'study', 'money',
   'ring', 'streak', 'level', 'leader', 'spin', 'dice', 'coin', 'mood', 'flash', 'quote', 'clock', 'carousel', 'empty'];
@@ -198,7 +198,7 @@ export default {
       try {
         const k = body.kind;
         const r = k === 'canvas' ? await getCanvas(body.link) : k === 'cal' ? await getCanvas(body.link, true)
-          : k === 'rss' ? await getFeed(body.link) : k === 'sports' ? await getSports(String(body.team || ''))
+          : k === 'rss' ? await getFeed(body.link) : k === 'topic' ? await getTopic(body.q) : k === 'sports' ? await getSports(String(body.team || ''))
           : k === 'prices' ? await getPrices(body.symbols, String(body.range || '1m'), env) : k === 'daily' ? await getDaily(String(body.what || ''), env)
           : await getNews(String(body.topic || ''));
         return json(r.data, r.status, { ...h, 'Cache-Control': 'no-store' });

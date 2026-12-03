@@ -145,3 +145,16 @@
 .msAdd .msAmt{flex:0 0 64px}
 .msTx>b{font:700 13px Inter,sans-serif;font-variant-numeric:tabular-nums}
 .sec:has(> .wFullBtn) .gHead{padding-right:36px}
+/* Updates: short, tidy messages that fit a small box */
+.msErr{margin:4px 12px 8px;padding:7px 10px;border-radius:10px;background:rgba(255,93,108,.1);color:#ff7a90;font-size:12px;font-weight:600;line-height:1.35}
+.msAsk{font-size:12.5px}
+.msLink{margin:0 12px 8px}
+.msLink input{flex:1;min-width:0;font-size:13px}
+.sec:is([data-w="1"],[data-w="2"]) .msLink{flex-direction:column;align-items:stretch}
+.sec:is([data-w="1"],[data-w="2"]) .msLink button{width:100%}
+.sec:is([data-w="1"],[data-w="2"]) .msAsk{font-size:12px;margin:6px 10px}
+.sec:is([data-w="1"],[data-w="2"]) .msErr{margin:4px 8px 8px}
+/* Sports: a team picker and long cricket scores */
+.msTeams{display:flex;align-items:center;gap:8px;margin:0 12px 8px;font-size:11px;font-weight:700;color:var(--sDim);text-transform:uppercase;letter-spacing:.04em}
+.msTeams select{flex:1;min-width:0;padding:7px 10px;border-radius:10px;border:1.5px solid var(--cLine);background:var(--sBg);color:var(--sInk);font:600 13px Inter,sans-serif;text-transform:none;letter-spacing:0}
+.msTeam b.long{font-size:12px;font-weight:700;white-space:nowrap}
