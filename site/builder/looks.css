@@ -200,3 +200,21 @@
 .gTiles.iss .v3{white-space:normal;line-height:1.15}
 .t-glass .gRingTxt small{color:#fff!important}
 .s-timer[data-w="1"] .tRing,.s-timer[data-w="2"] .tRing{width:46px;height:46px}
+/* Phone-first sizes: maps stay compact, ⤢ makes them bigger */
+.gMap{height:180px;transition:height .25s}
+.gMap.tall{height:210px}
+.gMap.big{height:420px}
+.gExpand{position:absolute;right:8px;top:8px;z-index:560;width:34px;height:34px;min-height:34px;padding:0;border-radius:10px;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1}
+.gTip{font-size:12px;padding:5px 8px}
+.hcBig{min-height:112px;padding:12px 14px}
+.hcBig .t{font-size:56px}
+.hcBig .n{font-size:17px}
+.wxBig .t{font-size:58px}
+.wxBig .e{font-size:46px}
+.gRings{width:168px;height:168px}
+.flagStage{min-height:130px}
+.flagStage .flagEmoji{font-size:90px}
+.gTiles{gap:6px}
+.gTile{padding:8px}
+.gBars{height:54px}
+.s-quiz .qMap{height:180px}

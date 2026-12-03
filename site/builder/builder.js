@@ -26,6 +26,7 @@ const CARD = new Set(['map', 'list', 'quiz', 'timer', 'score', 'stat', 'image', 
 // Each page is a grid 4 squares wide. w = squares across, ht = rows tall. Some boxes need room.
 const MINW = { map: 2, list: 2, quiz: 4, check: 2, poll: 2, hero: 2, ask: 2 };
 if (window.GAMES) for (const t in GAMES.types) MINW[t] = 4; // world games need the full width
+Object.assign(MINW, { weather: 2, chart: 2 });
 const SMALL = new Set(['timer', 'score', 'stat', 'sticker']);
 const SIZES = [['Small', 1, 1], ['Wide', 2, 1], ['Long', 3, 1], ['Full row', 4, 1], ['Tall', 1, 2], ['Big', 2, 2], ['Huge', 4, 2]];
 const wOf = x => Math.min(4, Math.max(x.w || 4, MINW[x.type] || 1)), hOf = x => Math.min(3, Math.max(x.ht || 1, 1));
@@ -420,6 +421,7 @@ const TYPES = {
         if (src === 'hour') { const d = new Date(); return [d.getHours(), 'Time: ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })]; }
         if (src === 'score') { const t = scr.firstOf('score'); return t ? [t.value(), 'Score: ' + t.value()] : [null, 'Put a score on this page']; }
         if (src === 'timer') { const t = scr.firstOf('timer'); return t ? [t.left(), t.left() + ' seconds left'] : [null, 'Put a timer on this page']; }
+        if (window.LIVEDATA && LIVEDATA.has(src)) return LIVEDATA.peek(src, xx.place, xx.units);
         if (!Live.data) return [null, Live.err ? "Couldn't load live buses" : 'Loading live buses…'];
         const list = Live.buses(route);
         if (src === 'count') return [list.length, `${list.length} ${rt}buses running`];
@@ -476,6 +478,8 @@ const TYPES = {
 // Ready-made world games and real-data helpers live in games.js
 const isGame = t => !!(window.GAMES && GAMES.types[t]);
 if (window.GAMES) { Object.assign(TYPES, GAMES.types); for (const [k, v] of Object.entries(GAMES.info)) { NAME[k] = v.name; CARD.add(k); } }
+// Live weather, charts and more (live.js)
+if (window.LIVEDATA) { Object.assign(TYPES, LIVEDATA.types); Object.assign(NAME, LIVEDATA.names); for (const k in LIVEDATA.types) CARD.add(k); }
 
 function setText(node, v) { if (document.activeElement !== node && node.innerText !== (v || '')) node.innerText = v || ''; }
 function editable(node, id, key, scr) {
@@ -740,9 +744,10 @@ const routeIn = t => { const m = t.match(/\broute\s*([a-z]?\d+[a-z]?|[a-h] line)
 
 function defaults(type) {
   return {
-    empty: {}, hero: { title: '', text: '', emoji: '' }, text: { text: '', sz: 1 }, map: { style: 'satellite', lat: 47.6145, lon: -122.333, zoom: 13, buses: false, busSize: 1, h: 2 },
+    empty: {}, hero: { title: '', text: '', emoji: '' }, text: { text: '', sz: 1 }, map: { style: 'satellite', lat: 47.6145, lon: -122.333, zoom: 13, buses: false, busSize: 1, h: 0 },
     list: { limit: 5 }, quiz: {}, card: { emoji: '✨', title: '', text: '' }, check: { title: 'My list', items: ['', ''] }, poll: { question: '', options: ['', ''] }, sticker: { emoji: '⭐', sz: 1 }, space: {}, timer: { secs: 30 }, score: { label: 'Score' }, stat: {}, button: { label: 'Next', to: null }, image: { src: '', h: 1 },
     rule: { title: 'Smart box', source: 'count', route: null, cases: [{ op: '>', value: 300, say: 'Lots of buses out!', emoji: '🚌', color: '#2a9d8f' }], otherwise: { say: 'Not many buses right now', emoji: '😴', color: '' } },
+    weather: { place: 'Seattle', view: 'now' }, chart: { data: 'temp', range: 'past', place: 'Seattle' },
     ask: { title: 'Ask me anything', prompt: 'Answer questions about this app in a fun, friendly way.', placeholder: 'Type a question…', button: 'Ask', emoji: '🤖' }
   }[type] || (window.GAMES && GAMES.defaults ? GAMES.defaults(type) : undefined);
 }
@@ -786,7 +791,13 @@ function interpretOne(raw) {
 
   if (/^(try it|test it|run it|play it|open the app|preview)( out)?$/.test(t)) { setTimeout(startPreview, 300); return 'Opening your app. Tap Edit to come back.'; }
   if (/^(hi|hello|hey|yo)\b/.test(t) && t.split(' ').length < 4) return `Hi! ${TAP} an empty section and tell me what goes there. For example: “make this a map with live buses”.`;
-  if (/^(help|what can you do|\?)/.test(t)) return 'I can fill a box with: a map with live Seattle buses, a list of buses near you, a guess-the-bus game, a timer, a score, a live bus count, text, a photo, or a button to another page. I also have ready-made world games: Spot the Place, Country Clues, Tap the Map, Mystery Place, Hotter or Colder, Quake Watch, Space Station and Air Check. Then you can change it: bigger, colours, move up, rename.';
+  if (/^(help|what can you do|\?)/.test(t)) return 'I can fill a box with: a map with live Seattle buses, a list of buses near you, a guess-the-bus game, a timer, a score, a live bus count, text, a photo, or a button to another page. I can also add live weather (now, last 7 days, next 7 days) and live charts of rain, air and earthquakes. And I have ready-made world games: Spot the Place, Country Clues, Tap the Map, Mystery Place, Hotter or Colder, Quake Watch, Space Station and Air Check. Then you can change it: bigger, colours, move up, rename.';
+  if (window.LIVEDATA && /\b(weather|forecast|temperature|rain|sunny|umbrella)\b/.test(t) && !/\b(hotter|colder|game|bigger|smaller|colou?r|move|delete|remove)\b/.test(t) && /\b(add|make|put|want|need|give|show|create|build|live|what)\b/.test(t)) {
+    const view = /\b(last|past|trend|week|7 days|history)\b/.test(t) ? (/\b(next|coming|forecast|will)\b/.test(t) ? 'next' : 'past') : /\b(next|forecast|coming)\b/.test(t) ? 'next' : 'now';
+    const pm = t.match(/\bin ([a-z][a-z .'-]{2,30}?)(?:\s+(?:for|from|over|this|today|now|last|next)\b|$)/), place = pm ? pm[1].replace(/\b\w/g, c => c.toUpperCase()) : 'Seattle';
+    put('weather', { place, view, ...(view === 'now' ? {} : { w: 4 }) }, /\b(this|it)\b/.test(t));
+    return `Here's the live weather in ${place}${view === 'past' ? ' with the last 7 days' : view === 'next' ? ' with the next 7 days' : ''}. It updates by itself!`;
+  }
   const gk = window.GAMES && GAMES.match(t);
   if (gk && /\b(add|make|put|want|need|give|show|create|build|turn|play)\b/.test(t) && !/\b(bigger|smaller|colou?r|move|delete|remove|hide|rename)\b/.test(t)) {
     const v = GAMES.info[gk]; put(gk, {}, /\b(this|it)\b/.test(t)); return `Here's ${v.e} ${v.name}. It's ready to play with real data. Try it!`;
@@ -1006,7 +1017,7 @@ function compactApp() {
   const box = x => { const o = {}; for (const [k, v] of Object.entries(x)) { if (k === 'src') { if (v) o.photo = 'chosen'; continue; } if (k === 'w' || k === 'ht' || v === '' || v == null) continue; o[k] = v; } o.w = wOf(x); o.rows = hOf(x); return o; };
   return { name: state.name, theme: state.theme, pal: state.pal || 'classic', currentPage: cur().id, selectedBox: sel || null, pages: state.screens.map(s => ({ id: s.id, title: s.title, boxes: s.sections.map(box) })) };
 }
-const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'cases', 'otherwise'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], empty: [] };
+const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'place', 'units', 'cases', 'otherwise'], weather: ['title', 'place', 'view', 'units', 'color'], chart: ['title', 'data', 'range', 'place', 'units', 'color'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], empty: [] };
 const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : (COLORS[String(v || '').toLowerCase()] || '');
 const looks = o => o && typeof o === 'object' ? { say: clip(o.say, 60), emoji: clip(o.emoji, 8), color: hex(o.color) } : null;
 // Only known settings get through, each checked and kept in range.
@@ -1028,7 +1039,12 @@ function cleanProps(type, p, ref) {
     else if (k === 'align') v = v === 'center' ? 'center' : '';
     else if (k === 'items' || k === 'options') v = (Array.isArray(v) ? v : []).slice(0, 12).map(t => clip(t, 80));
     else if (k === 'to') v = v === 'back' ? 'back' : ref[v] || (scrById(v) ? v : (state.screens.find(q => q.title.toLowerCase() === String(v).toLowerCase()) || {}).id || null);
-    else if (k === 'source') v = ['late', 'count', 'distance', 'hour', 'score', 'timer'].includes(v) ? v : 'count';
+    else if (k === 'source') v = ['late', 'count', 'distance', 'hour', 'score', 'timer', ...(window.LIVEDATA ? LIVEDATA.sources : [])].includes(v) ? v : 'count';
+    else if (k === 'view') v = ['now', 'past', 'next'].includes(v) ? v : 'now';
+    else if (k === 'range') v = ['past', 'next', 'both'].includes(v) ? v : 'past';
+    else if (k === 'data') v = window.LIVEDATA && LIVEDATA.kinds.includes(v) ? v : 'temp';
+    else if (k === 'units') v = String(v).toUpperCase() === 'C' ? 'C' : 'F';
+    else if (k === 'place') v = clip(v, 60) || 'Seattle';
     else if (k === 'cases') v = (Array.isArray(v) ? v : []).slice(0, 6).map(c => ({ op: ['>', '>=', '<', '<=', '='].includes(c && c.op) ? c.op : '>', value: +(c && c.value) || 0, ...looks(c) }));
     else if (k === 'otherwise') v = looks(v);
     else if (k === 'route') v = v ? clip(v, 12) : null;
@@ -1220,9 +1236,21 @@ const TOOLS = [
     { e: '🚦', l: 'Busy meter', d: 'How busy the buses are now', t: 'rule', p: { title: 'How busy?', source: 'count', cases: [{ op: '>', value: 350, say: 'Super busy!', emoji: '🔥', color: '#fb8500' }, { op: '>', value: 150, say: 'Pretty busy', emoji: '🚌', color: '#2f5bea' }], otherwise: { say: 'Quiet right now', emoji: '😴', color: '#8d99ae' } } },
     { e: '🌙', l: 'Morning or night', d: 'Changes with the time of day', t: 'rule', w: 2, p: { title: 'Time of day', source: 'hour', cases: [{ op: '<', value: 12, say: 'Good morning!', emoji: '🌅', color: '#ffd23f' }, { op: '<', value: 18, say: 'Good afternoon!', emoji: '☀️', color: '#fb8500' }], otherwise: { say: 'Good night!', emoji: '🌙', color: '#1d2a44' } } },
     { e: '🎉', l: 'Score cheer', d: 'Cheers when the score is high', t: 'rule', w: 2, p: { title: 'Cheer', source: 'score', cases: [{ op: '>=', value: 10, say: 'You are a star!', emoji: '🌟', color: '#7b2cbf' }, { op: '>=', value: 5, say: 'Keep going!', emoji: '💪', color: '#2f5bea' }], otherwise: { say: 'Get some points!', emoji: '🎯', color: '' } } },
+    { e: '☂️', l: 'Umbrella alarm', d: 'Says if you need an umbrella today', t: 'rule', w: 2, p: { title: 'Umbrella today?', source: 'rainchance', place: 'Seattle', cases: [{ op: '>=', value: 50, say: 'Take an umbrella!', emoji: '☂️', color: '#2f5bea' }], otherwise: { say: 'No umbrella needed', emoji: '😎', color: '#ffd23f' } } },
+    { e: '🧥', l: 'Coat check', d: 'Says what to wear for the weather now', t: 'rule', w: 2, p: { title: 'What to wear', source: 'temp', place: 'Seattle', cases: [{ op: '<', value: 45, say: 'Wear a warm coat', emoji: '🧥', color: '#2f5bea' }, { op: '<', value: 65, say: 'Bring a jacket', emoji: '🧢', color: '#2a9d8f' }], otherwise: { say: 'T-shirt weather!', emoji: '👕', color: '#fb8500' } } },
+    { e: '😷', l: 'Air alarm', d: 'Warns when the air is dirty', t: 'rule', w: 2, p: { title: 'Air today', source: 'air', place: 'Seattle', cases: [{ op: '>', value: 150, say: 'Play inside today', emoji: '😷', color: '#e5383b' }, { op: '>', value: 100, say: 'Take it easy outside', emoji: '😐', color: '#fb8500' }], otherwise: { say: 'Clean air. Go play!', emoji: '😊', color: '#2a9d8f' } } },
     { e: '🤖', l: 'Ask AI box', d: 'People type, the AI answers', t: 'ask' },
     { e: '🍎', l: 'Healthy food checker', d: 'Type a food, AI says if it is healthy', t: 'ask', p: { title: 'Is it healthy?', emoji: '🍎', prompt: 'The person names a food. Say if it is an everyday food or a sometimes treat, in one friendly sentence, and give one fun fact about it.', placeholder: 'Type a food…', button: 'Check' } },
     { e: '📖', l: 'Story helper', d: 'AI adds the next part of a story', t: 'ask', p: { title: 'Story maker', emoji: '📖', prompt: 'The person writes the start of a story. Continue it with 2 or 3 short, fun, kind sentences for kids, and end with a question about what happens next.', placeholder: 'Once upon a time…', button: 'Keep going' } }] },
+  ...(window.LIVEDATA ? [{ e: '📡', l: 'Live data', items: [
+    { e: '🌦️', l: 'Weather now', d: 'Live weather for any city', t: 'weather' },
+    { e: '📈', l: 'Weather last 7 days', d: 'Weather now + how it changed', t: 'weather', w: 4, p: { view: 'past' } },
+    { e: '🔮', l: 'Weather next 7 days', d: 'Weather now + the forecast', t: 'weather', w: 4, p: { view: 'next' } },
+    { e: '🌧️', l: 'Rain chart', d: 'Rain each day this week', t: 'chart', w: 4, p: { data: 'rain', range: 'past' } },
+    { e: '☂️', l: 'Rain chance', d: 'Chance of rain, next 7 days', t: 'chart', w: 4, p: { data: 'rainchance', range: 'next' } },
+    { e: '🌬️', l: 'Air chart', d: 'How clean the air was each day', t: 'chart', w: 4, p: { data: 'air', range: 'past' } },
+    { e: '☀️', l: 'Sun (UV) chart', d: 'How strong the sun will be', t: 'chart', w: 4, p: { data: 'uv', range: 'next' } },
+    { e: '🌋', l: 'Earthquakes chart', d: 'Real earthquakes each day', t: 'chart', w: 4, p: { data: 'quakes', range: 'past' } }] }] : []),
   ...(window.GAMES ? [{ e: '🌍', l: 'World', items: Object.entries(GAMES.info).map(([t, v]) => ({ e: v.e, l: v.name, d: v.d, t })) }] : []),
   { e: '📐', l: 'Layout', layout: true, items: [
     { e: '⬜', l: 'Empty box', d: 'Fill it in later', t: 'empty' },
@@ -1419,7 +1447,7 @@ const tplById = id => TPLS.find(t => t.id === id);
 function tplMini(t) {
   const p = palOf(t.theme, t.pal) || {}, LB = { pulse: [DARK, DARK, '#171b24'], bright: ['#fff7e8', '#fff', '#fff'], glass: [p['--gbg'], 'rgba(255,255,255,.2)', 'rgba(255,255,255,.28)'] }[t.theme];
   const hb = p['--hBg'] || (LB ? LB[1] : t.theme === 'goofy' ? '#ff5d8f' : '#fff'), bg = p['--sBg'] || p['--gbg'] || (LB ? LB[0] : t.theme === 'goofy' ? '#fff4d6' : '#f6f7fb'), mc = p['--card'] || (LB ? LB[2] : '#fff');
-  const TI = { map: '🗺️', bus: '🗺️', list: '🚌', stat: '🔢', quiz: '🎯', score: '⭐', timer: '⏱️', check: '✅', poll: '🗳️', button: '➡️', image: '📷', sticker: '😎', card: '🃏', text: '📝' };
+  const TI = { weather: '🌦️', chart: '📈', map: '🗺️', bus: '🗺️', list: '🚌', stat: '🔢', quiz: '🎯', score: '⭐', timer: '⏱️', check: '✅', poll: '🗳️', button: '➡️', image: '📷', sticker: '😎', card: '🃏', text: '📝' };
   const icon = c => c == null ? '' : TI[typeof c === 'string' ? nounsIn(c.toLowerCase())[0] : c.type] || (isGame(c.type) ? GAMES.info[c.type].e : '⬜');
   return `<div class="mini lk-${t.theme}" style="--mb:${bg};--mh:${hb};--mhi:${t.theme === 'glass' || t.theme === 'pulse' ? '#fff' : textOn(hb)};--mc:${mc};--ma:${p['--accent'] || '#2f5bea'}"><div class="mh">${esc(t.title)}</div><i style="min-height:26px">${t.emoji || ''}</i>${t.cmds.map(c => `<i${c == null ? ' style="background:none;border:1.5px dashed #9aa3b5"' : ''}>${icon(c)}</i>`).join('')}</div>`;
 }
