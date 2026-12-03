@@ -611,7 +611,9 @@
   // Flag pictures (emoji flags don't show on some computers)
   // A flag picture, with the emoji flag shown instead if the picture can't load
   const flagImg = (c, w = 80) => c && c.c2 ? `<img class="flagImg" alt="Flag" src="https://flagcdn.com/w${w <= 80 ? 160 : 320}/${c.c2}.png" style="width:${w}px" onerror="this.nextElementSibling.style.display='inline-block';this.remove()"><span class="flagEmoji">${c.f}</span>` : `<span class="flag">${c ? c.f : ''}</span>`;
-  const PLACES2 = [['Seattle', 47.61, -122.33], ['New York', 40.71, -74.01], ['Miami', 25.76, -80.19], ['Anchorage', 61.22, -149.9], ['London', 51.51, -0.13], ['Reykjavík', 64.15, -21.94], ['Cairo', 30.04, 31.24], ['Singapore', 1.35, 103.82], ['Tokyo', 35.68, 139.69], ['Sydney', -33.87, 151.21]];
+  const PLACES2 = [['Seattle', 47.61, -122.33], ['New York', 40.71, -74.01], ['Miami', 25.76, -80.19], ['Anchorage', 61.22, -149.9], ['London', 51.51, -0.13], ['Reykjavík', 64.15, -21.94], ['Cairo', 30.04, 31.24], ['Singapore', 1.35, 103.82], ['Tokyo', 35.68, 139.69], ['Sydney', -33.87, 151.21], ['Lahore', 31.55, 74.34], ['Karachi', 24.86, 67.01], ['Islamabad', 33.68, 73.05], ['Toronto', 43.65, -79.38], ['Dubai', 25.2, 55.27], ['Los Angeles', 34.05, -118.24]];
+  // The city a box was set to (in its settings or by the quick start); Seattle if we don't know it
+  const placeOf = x => PLACES2.find(p => p[0].toLowerCase() === String((findSec(x.id) || x).place || '').trim().toLowerCase()) || PLACES2[0];
   const cityChips = (list, cur) => `<div class="chipRow"><button type="button" data-near>📍 Near me</button>${list.map(c => `<button type="button" data-c="${esc(c[0])}" class="${c[0] === cur ? 'on' : ''}">${esc(c[0])}</button>`).join('')}</div>`;
   const wireChips = (body, list, set) => { on(body, '[data-c]', b => set(list.find(c => c[0] === b.dataset.c))); on(body, '[data-near]', () => locate(pos => set(['near you', pos[0], pos[1]]))); };
   const hm = mins => { mins = Math.max(0, Math.round(mins)); const h = Math.floor(mins / 60), m = mins % 60; return h ? `${h}h ${m}m` : `${m}m`; };
@@ -627,7 +629,7 @@
     mount(el, x, scr) {
       el.innerHTML = `<div class="gHead"><span>🌤️ Weather now</span><small></small></div><div class="gBody"></div>`;
       const head = el.querySelector('small'), body = el.querySelector('.gBody');
-      let dead = false, where = PLACES2[0];
+      let dead = false, where = placeOf(x);
       const load = () => {
         body.innerHTML = `<p class="gAsk">Checking the sky over ${esc(where[0])}…</p>`;
         getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${where[1].toFixed(2)}&longitude=${where[2].toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto`, 10 * 60000).then(d => {
@@ -657,7 +659,7 @@
     mount(el, x, scr) {
       el.innerHTML = `<div class="gHead"><span>🌅 Sun tracker</span><small></small></div><div class="gBody"></div>`;
       const head = el.querySelector('small'), body = el.querySelector('.gBody');
-      let dead = false, where = PLACES2[0], iv = null;
+      let dead = false, where = placeOf(x), iv = null;
       const load = () => {
         body.innerHTML = `<p class="gAsk">Finding the sun over ${esc(where[0])}…</p>`;
         getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${where[1].toFixed(2)}&longitude=${where[2].toFixed(2)}&current=is_day&daily=sunrise,sunset,daylight_duration&forecast_days=1&timezone=auto`, 30 * 60000).then(d => {

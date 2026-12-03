@@ -11,7 +11,7 @@ import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM } from './prompt.js';
 import { getNews, getCanvas } from './feeds.js';
 import { getFeed, getTopic, getSports, getPrices, getDaily } from './more.js';
 
-const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'wxnow', 'daylight', 'goals', 'countdown', 'flags', 'due', 'news', 'today', 'cal', 'feed', 'sports', 'stocks', 'daily', 'busstop', 'todo', 'water', 'sleep', 'habits', 'study', 'money',
+const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'wxnow', 'daylight', 'goals', 'countdown', 'flags', 'due', 'news', 'today', 'cal', 'feed', 'sports', 'stocks', 'daily', 'busstop', 'todo', 'chores', 'water', 'sleep', 'habits', 'study', 'money',
   'ring', 'streak', 'level', 'leader', 'spin', 'dice', 'coin', 'mood', 'flash', 'quote', 'clock', 'carousel', 'empty'];
 
 // One shape per kind of change, so the AI fills in exactly the fields that change needs.
@@ -28,6 +28,7 @@ const OP_SHAPES = [
   opShape('remove', { id: str }),
   opShape('move', { id: str, after: str }),
   opShape('addPage', { name: str, id: str }),
+  opShape('addReadyPage', { kind: { type: 'string', enum: ['school', 'weather', 'stocks', 'sports', 'news', 'chores', 'health', 'commute', 'calendar', 'money', 'morning', 'dose', 'problem', 'solution', 'data', 'team', 'vote'] }, name: str, id: str, place: str, teams: str, symbols: str, topic: str }),
   opShape('renamePage', { page: str, name: str }),
   opShape('removePage', { page: str }),
   opShape('goPage', { page: str }),

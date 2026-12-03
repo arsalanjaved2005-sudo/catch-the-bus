@@ -380,6 +380,121 @@
     }
   }, { name: 'To-do list', e: '✅', d: 'Add things, tick them off', minCols: 2, fields: [['title', 'Title']] }, { title: 'To do' }, 4);
 
+  // ======================================================================
+  // Chores and reminders: add, tick, delete; an optional time and repeat.
+  // At the time, the phone shows a notification (while the app is open or was just open) and a pop-up in the app.
+  // Everything is saved on this phone.
+  // ======================================================================
+  const REPEAT = [['once', 'Once'], ['daily', 'Every day'], ['weekdays', 'Weekdays'], ['weekends', 'Weekends'], ['weekly', 'Every week'], ['monthly', 'Every month']];
+  const QUICK = [['🗑️', 'Take out trash'], ['🧺', 'Laundry'], ['🍽️', 'Dishes'], ['🛏️', 'Make bed'], ['💊', 'Take meds'], ['🪴', 'Water plants'], ['🧹', 'Clean room'], ['🛒', 'Groceries']];
+  const repLabel = r => ({ daily: 'every day', weekdays: 'weekdays', weekends: 'weekends', weekly: 'every week', monthly: 'every month' }[r] || '');
+  const ampm = hhmm => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return hm(d); };
+  // Is this chore on today's list? (Weekly ones come back on the same weekday they were made.)
+  const dueToday = (i, d = new Date()) => i.rep === 'daily' || !i.rep || i.rep === 'once' ? true : i.rep === 'weekdays' ? d.getDay() > 0 && d.getDay() < 6 : i.rep === 'weekends' ? d.getDay() === 0 || d.getDay() === 6 : i.rep === 'monthly' ? d.getDate() === (i.md ?? d.getDate()) : i.rep === 'weekly' ? d.getDay() === (i.wd ?? d.getDay()) : true;
+  const isDone = i => i.rep && i.rep !== 'once' ? i.doneOn === dk() : !!i.done;
+  const choresOf = id => mine(id, { items: [] });
+  // Starter chores the maker (or the AI) put in the box, added once on each phone
+  const seed = x => {
+    const s = choresOf(x.id), src = (findSec(x.id) || x).items;
+    if (s.seeded || !Array.isArray(src) || !src.length) return;
+    s.items = src.slice(0, 12).map((raw, n) => {
+      const m = String(raw).match(/^(.*?)(?:\s+(?:at|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?)?\s*$/i) || [];
+      let time = '';
+      if (m[2]) { let h = +m[2]; const ap = (m[4] || '').toLowerCase(); if (ap === 'pm' && h < 12) h += 12; else if (ap === 'am' && h === 12) h = 0; else if (!ap && h < 7) h += 12; time = String(Math.min(h, 23)).padStart(2, '0') + ':' + (m[3] || '00'); }
+      return { id: 's' + n + Date.now().toString(36), t: (m[1] || String(raw)).trim().slice(0, 80), time, rep: 'daily' };
+    });
+    s.seeded = 1; keep(x.id, s);
+  };
+  // Notifications: one checker for the whole page, looking at every chores box on this phone
+  const Rem = window.MSReminders || (window.MSReminders = {
+    boxes: new Set(), timer: null, reg: null,
+    can: () => 'Notification' in window,
+    allowed: () => 'Notification' in window && Notification.permission === 'granted',
+    async ask() {
+      if (!this.can()) { toast('This phone can’t show notifications from web apps. Reminders will pop up in the app.'); return false; }
+      const p = await Notification.requestPermission().catch(() => 'denied');
+      if (p !== 'granted') toast('Notifications are off. You can turn them on in your phone’s settings.');
+      await this.worker();
+      return p === 'granted';
+    },
+    async worker() {
+      if (this.reg || !('serviceWorker' in navigator)) return this.reg;
+      try { this.reg = await navigator.serviceWorker.register('sw.js'); } catch { this.reg = null; }
+      return this.reg;
+    },
+    async show(title, body) {
+      try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch {}
+      toast('🔔 ' + title);
+      if (!this.allowed()) return;
+      const reg = await this.worker();
+      const opts = { body, tag: 'ms-' + title, icon: document.querySelector('link[rel="icon"]')?.href, renotify: true };
+      try { if (reg && reg.showNotification) return await reg.showNotification(title, opts); new Notification(title, opts); } catch {}
+    },
+    check() {
+      const now = new Date(), today = dk(now);
+      for (const id of this.boxes) {
+        const s = choresOf(id); let changed = false;
+        for (const i of s.items) {
+          if (!i.time || isDone(i) || !dueToday(i, now) || i.firedOn === today) continue;
+          // fire at the time, or up to 30 minutes late if the app was closed then
+          const [h, m] = i.time.split(':').map(Number), at = new Date(now); at.setHours(h, m, 0, 0);
+          if (now >= at && now - at < 30 * MIN) { i.firedOn = today; changed = true; this.show(i.t, `It’s ${ampm(i.time)}${i.rep && i.rep !== 'once' ? ' · ' + repLabel(i.rep) : ''}`); }
+        }
+        if (changed) { keep(id, s); document.dispatchEvent(new CustomEvent('ms-chores', { detail: id })); }
+      }
+    },
+    start() { if (!this.timer) { this.timer = setInterval(() => this.check(), 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); }); } }
+  });
+  add('chores', {
+    mount(el, x, scr) {
+      const { t, head, body } = shell(el, '🧹');
+      let rep = 'once', time = '';
+      seed(x);
+      const draw = () => {
+        const s = choresOf(x.id), now = new Date(), nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        const today = s.items.filter(i => dueToday(i)), open = today.filter(i => !isDone(i)), done = today.filter(isDone), later = s.items.filter(i => !dueToday(i));
+        const sorted = list => list.slice().sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : (a.time || '99') > (b.time || '99') ? 1 : 0);
+        const nextTimed = sorted(open).find(i => i.time && i.time >= nowHM);
+        head.textContent = today.length ? `${done.length} of ${today.length} done` : '';
+        PD.extra[x.id] = `Chores: ${open.length} left today${nextTimed ? ` (next: ${nextTimed.t} at ${ampm(nextTimed.time)})` : open[0] ? ` (next: ${open[0].t})` : ''}`;
+        const row = i => { const late = i.time && !isDone(i) && dueToday(i) && i.time < nowHM; return `<div class="gItem pdItem msCh${isDone(i) ? ' done' : ''}"><button type="button" class="pdTick msTick" data-id="${i.id}" aria-label="${isDone(i) ? 'Not done' : 'Done'}">${isDone(i) ? '↺' : ''}</button><span class="pdTx"><b>${E(i.t)}</b>${i.time || (i.rep && i.rep !== 'once') ? `<small class="${late ? 'late' : ''}">${i.time ? '🔔 ' + ampm(i.time) : ''}${i.time && i.rep && i.rep !== 'once' ? ' · ' : ''}${repLabel(i.rep)}</small>` : ''}</span><button type="button" class="msX" data-id="${i.id}" aria-label="Delete">✕</button></div>`; };
+        const bell = live(scr) && Rem.can() && !Rem.allowed() && s.items.some(i => i.time) && Notification.permission !== 'denied';
+        body.innerHTML = `<div class="msMini"><b>${open.length}</b><span>left today</span>${nextTimed ? `<small>🔔 ${E(nextTimed.t)} · ${ampm(nextTimed.time)}</small>` : open[0] ? `<small>${E(open[0].t)}</small>` : ''}</div>
+          <div class="msFull"><form class="msAddCh" autocomplete="off">
+            <div class="gGuess msAdd"><input class="msTxt" maxlength="80" placeholder="Add a chore or reminder" aria-label="Chore or reminder"><button type="submit">Add</button></div>
+            <div class="msOpts"><label class="msTime">🔔<input type="time" aria-label="Remind me at" value="${time}"></label><select aria-label="Repeat">${REPEAT.map(([v, l]) => `<option value="${v}"${v === rep ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+          </form>
+          ${s.items.length < 3 ? `<div class="chipRow msQuick">${QUICK.map(([e, l]) => `<button type="button" data-q="${E(l)}">${e} ${E(l)}</button>`).join('')}</div>` : ''}
+          ${bell ? '<button type="button" class="wBtn msBell">🔔 Turn on reminder alerts</button>' : ''}
+          ${today.length ? `<div class="gList">${[...sorted(open), ...sorted(done)].slice(0, 14).map(row).join('')}</div>` : `<p class="gAsk">${s.items.length ? 'All clear for today! 🎉' : 'Nothing yet. Add a chore, and give it a time if you want a reminder.'}</p>`}
+          ${later.length ? `<p class="msDay">Other days</p><div class="gList">${sorted(later).slice(0, 6).map(row).join('')}</div>` : ''}
+          ${s.items.some(i => (!i.rep || i.rep === 'once') && i.done) ? '<div class="chipRow"><button type="button" class="msClear">Clear done</button></div>' : ''}</div>`;
+        keepIn(body);
+        const f = body.querySelector('form'), ti = f.querySelector('input[type=time]'), sel = f.querySelector('select');
+        ti.onchange = () => { time = ti.value; }; sel.onchange = () => { rep = sel.value; };
+        f.onsubmit = e => {
+          e.preventDefault(); stop(e);
+          const v = f.querySelector('.msTxt').value.trim(); if (!v) return;
+          const s2 = choresOf(x.id); s2.items.unshift({ id: Date.now().toString(36), t: v.slice(0, 80), time: ti.value || '', rep: sel.value, wd: new Date().getDay(), md: new Date().getDate() });
+          keep(x.id, s2);
+          if (ti.value) toast(`Reminder set for ${ampm(ti.value)}${sel.value !== 'once' ? ' · ' + repLabel(sel.value) : ''} 🔔`);
+          time = ''; rep = 'once'; draw(); body.querySelector('.msTxt').focus(); PD.tell();
+        };
+        on(body, '.msTick', b => { const s2 = choresOf(x.id), i = s2.items.find(i => i.id === b.dataset.id); if (i) { if (i.rep && i.rep !== 'once') i.doneOn = i.doneOn === dk() ? '' : dk(); else i.done = !i.done; if (isDone(i)) toast('Done! ✅'); } keep(x.id, s2); draw(); PD.tell(); });
+        on(body, '.msX', b => { const s2 = choresOf(x.id); s2.items = s2.items.filter(i => i.id !== b.dataset.id); keep(x.id, s2); draw(); PD.tell(); });
+        on(body, '.msClear', () => { const s2 = choresOf(x.id); s2.items = s2.items.filter(i => !(i.rep === 'once' || !i.rep) || !i.done); keep(x.id, s2); draw(); });
+        on(body, '[data-q]', b => { const inp = body.querySelector('.msTxt'); inp.value = b.dataset.q; sel.value = rep = 'daily'; inp.focus(); });
+        on(body, '.msBell', async () => { await Rem.ask(); draw(); });
+      };
+      const redraw = e => { if (e.detail === x.id) draw(); };
+      document.addEventListener('ms-chores', redraw);
+      Rem.boxes.add(x.id); Rem.start(); Rem.check();
+      draw();
+      const off = every(draw, MIN); // keeps "late" times and the day change up to date
+      return { update(v) { t.textContent = v.title || 'Chores & reminders'; }, destroy() { off(); Rem.boxes.delete(x.id); document.removeEventListener('ms-chores', redraw); delete PD.extra[x.id]; } };
+    }
+  }, { name: 'Chores & reminders', e: '🧹', d: 'Chores with times that remind you, every day or once', minCols: 2, fields: [['title', 'Title'], ['items', 'Starter chores (like “Take out trash at 8pm”)', 'list']] }, { title: 'Chores & reminders', items: [] }, 4);
+
   // A ring that fills up (shared by water and the study timer)
   const ring = (f, big, small, color) => `<div class="msRing" style="--f:${Math.max(0, Math.min(1, f))};--rc:${color}"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="42"/><circle class="val" cx="50" cy="50" r="42" pathLength="100"/></svg><div><b>${big}</b><small>${small}</small></div></div>`;
   const week = (vals, max, lbl, color) => `<div class="msWeek">${daysBack(7).map((d, i) => `<span><i style="--h:${Math.max(4, Math.min(100, (vals[i] || 0) / max * 100))}%;--c:${color}" class="${vals[i] ? '' : 'none'}"></i><small>${i === 6 ? 'T' : 'SMTWTFS'[d.getDay()]}</small></span>`).join('')}</div>${lbl ? `<p class="gNote c">${lbl}</p>` : ''}`;
