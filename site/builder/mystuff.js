@@ -392,10 +392,13 @@
   // Is this chore on today's list? (Weekly ones come back on the same weekday they were made.)
   const dueToday = (i, d = new Date()) => i.rep === 'daily' || !i.rep || i.rep === 'once' ? true : i.rep === 'weekdays' ? d.getDay() > 0 && d.getDay() < 6 : i.rep === 'weekends' ? d.getDay() === 0 || d.getDay() === 6 : i.rep === 'monthly' ? d.getDate() === (i.md ?? d.getDate()) : i.rep === 'weekly' ? d.getDay() === (i.wd ?? d.getDay()) : true;
   const isDone = i => i.rep && i.rep !== 'once' ? i.doneOn === dk() : !!i.done;
-  const choresOf = id => mine(id, { items: [] });
+  // One chores list per phone, shared by every chores box (the Home peek and the Chores page show the same list)
+  const CH = 'ms-chores';
+  const choresOf = () => Object.assign({ items: [] }, store.get(CH, {}));
+  const keepChores = v => store.set(CH, v);
   // Starter chores the maker (or the AI) put in the box, added once on each phone
   const seed = x => {
-    const s = choresOf(x.id), src = (findSec(x.id) || x).items;
+    const s = choresOf(), src = (findSec(x.id) || x).items;
     if (s.seeded || !Array.isArray(src) || !src.length) return;
     s.items = src.slice(0, 12).map((raw, n) => {
       const m = String(raw).match(/^(.*?)(?:\s+(?:at|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?)?\s*$/i) || [];
@@ -403,7 +406,7 @@
       if (m[2]) { let h = +m[2]; const ap = (m[4] || '').toLowerCase(); if (ap === 'pm' && h < 12) h += 12; else if (ap === 'am' && h === 12) h = 0; else if (!ap && h < 7) h += 12; time = String(Math.min(h, 23)).padStart(2, '0') + ':' + (m[3] || '00'); }
       return { id: 's' + n + Date.now().toString(36), t: (m[1] || String(raw)).trim().slice(0, 80), time, rep: 'daily' };
     });
-    s.seeded = 1; keep(x.id, s);
+    s.seeded = 1; keepChores(s);
   };
   // Notifications: one checker for the whole page, looking at every chores box on this phone
   const Rem = window.MSReminders || (window.MSReminders = {
@@ -432,15 +435,15 @@
     },
     check() {
       const now = new Date(), today = dk(now);
-      for (const id of this.boxes) {
-        const s = choresOf(id); let changed = false;
+      if (this.boxes.size) {
+        const s = choresOf(); let changed = false;
         for (const i of s.items) {
           if (!i.time || isDone(i) || !dueToday(i, now) || i.firedOn === today) continue;
           // fire at the time, or up to 30 minutes late if the app was closed then
           const [h, m] = i.time.split(':').map(Number), at = new Date(now); at.setHours(h, m, 0, 0);
           if (now >= at && now - at < 30 * MIN) { i.firedOn = today; changed = true; this.show(i.t, `It’s ${ampm(i.time)}${i.rep && i.rep !== 'once' ? ' · ' + repLabel(i.rep) : ''}`); }
         }
-        if (changed) { keep(id, s); document.dispatchEvent(new CustomEvent('ms-chores', { detail: id })); }
+        if (changed) { keepChores(s); document.dispatchEvent(new CustomEvent('ms-chores')); }
       }
     },
     start() { if (!this.timer) { this.timer = setInterval(() => this.check(), 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); }); } }
@@ -450,8 +453,9 @@
       const { t, head, body } = shell(el, '🧹');
       let rep = 'once', time = '';
       seed(x);
+      const bump = () => document.dispatchEvent(new CustomEvent('ms-chores'));
       const draw = () => {
-        const s = choresOf(x.id), now = new Date(), nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        const s = choresOf(), now = new Date(), nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
         const today = s.items.filter(i => dueToday(i)), open = today.filter(i => !isDone(i)), done = today.filter(isDone), later = s.items.filter(i => !dueToday(i));
         const sorted = list => list.slice().sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : (a.time || '99') > (b.time || '99') ? 1 : 0);
         const nextTimed = sorted(open).find(i => i.time && i.time >= nowHM);
@@ -475,18 +479,18 @@
         f.onsubmit = e => {
           e.preventDefault(); stop(e);
           const v = f.querySelector('.msTxt').value.trim(); if (!v) return;
-          const s2 = choresOf(x.id); s2.items.unshift({ id: Date.now().toString(36), t: v.slice(0, 80), time: ti.value || '', rep: sel.value, wd: new Date().getDay(), md: new Date().getDate() });
-          keep(x.id, s2);
+          const s2 = choresOf(); s2.items.unshift({ id: Date.now().toString(36), t: v.slice(0, 80), time: ti.value || '', rep: sel.value, wd: new Date().getDay(), md: new Date().getDate() });
+          keepChores(s2);
           if (ti.value) toast(`Reminder set for ${ampm(ti.value)}${sel.value !== 'once' ? ' · ' + repLabel(sel.value) : ''} 🔔`);
-          time = ''; rep = 'once'; draw(); body.querySelector('.msTxt').focus(); PD.tell();
+          time = ''; rep = 'once'; bump(); body.querySelector('.msTxt').focus(); PD.tell();
         };
-        on(body, '.msTick', b => { const s2 = choresOf(x.id), i = s2.items.find(i => i.id === b.dataset.id); if (i) { if (i.rep && i.rep !== 'once') i.doneOn = i.doneOn === dk() ? '' : dk(); else i.done = !i.done; if (isDone(i)) toast('Done! ✅'); } keep(x.id, s2); draw(); PD.tell(); });
-        on(body, '.msX', b => { const s2 = choresOf(x.id); s2.items = s2.items.filter(i => i.id !== b.dataset.id); keep(x.id, s2); draw(); PD.tell(); });
-        on(body, '.msClear', () => { const s2 = choresOf(x.id); s2.items = s2.items.filter(i => !(i.rep === 'once' || !i.rep) || !i.done); keep(x.id, s2); draw(); });
+        on(body, '.msTick', b => { const s2 = choresOf(), i = s2.items.find(i => i.id === b.dataset.id); if (i) { if (i.rep && i.rep !== 'once') i.doneOn = i.doneOn === dk() ? '' : dk(); else i.done = !i.done; if (isDone(i)) toast('Done! ✅'); } keepChores(s2); bump(); PD.tell(); });
+        on(body, '.msX', b => { const s2 = choresOf(); s2.items = s2.items.filter(i => i.id !== b.dataset.id); keepChores(s2); bump(); PD.tell(); });
+        on(body, '.msClear', () => { const s2 = choresOf(); s2.items = s2.items.filter(i => !(i.rep === 'once' || !i.rep) || !i.done); keepChores(s2); bump(); });
         on(body, '[data-q]', b => { const inp = body.querySelector('.msTxt'); inp.value = b.dataset.q; sel.value = rep = 'daily'; inp.focus(); });
         on(body, '.msBell', async () => { await Rem.ask(); draw(); });
       };
-      const redraw = e => { if (e.detail === x.id) draw(); };
+      const redraw = () => draw();
       document.addEventListener('ms-chores', redraw);
       Rem.boxes.add(x.id); Rem.start(); Rem.check();
       draw();

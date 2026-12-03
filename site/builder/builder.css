@@ -438,7 +438,8 @@ button svg{width:18px;height:18px;flex:none}
 .ways{display:grid;gap:10px}
 .way{justify-content:flex-start;gap:14px;min-height:84px;padding:0 18px;background:#fff;border:3px solid var(--line);border-radius:20px;text-align:left}
 .way:hover{border-color:var(--spark)}
-.way .e{font-size:36px}
+.way .e{font-size:36px;flex:none;width:44px;text-align:center}
+.way{padding-top:12px;padding-bottom:12px}
 .way b{display:block;font-size:18px}
 .way span span{font-weight:400;color:var(--dim);font-size:14px}
 .tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}

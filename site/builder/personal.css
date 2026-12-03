@@ -41,3 +41,5 @@ a.pdNews1{color:inherit;text-decoration:none}
 .s-news:is([data-w="1"],[data-w="2"]) .pdNews1:not(.pdTop){display:none}
 .s-news:is([data-w="1"],[data-w="2"]) .pdGo{display:none}
 .s-news:is([data-w="1"],[data-w="2"]) .pdNews1.pdTop b{font-size:12.5px;-webkit-line-clamp:4}
+/* Small Canvas box before it's connected: just the link box, the steps show when it's bigger */
+.s-due:is([data-w="1"],[data-w="2"]) .pdSteps,.s-due:is([data-w="1"],[data-w="2"]) .gNote,.s-due:is([data-w="1"],[data-w="2"]) .pdSample{display:none}

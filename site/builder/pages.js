@@ -19,7 +19,7 @@
     commute: { e: '🚌', title: 'Commute', d: 'Next buses at your stop and the weather outside', secs: o => [box('busstop', {}), box('wxnow', { w: W2, place: o.place }), box('air', { w: W2, place: o.place }), box('map', { buses: true })] },
     calendar: { e: '🗓️', title: 'Calendar', d: 'Your calendar, what’s due and a countdown', secs: o => [box('cal', { title: 'Calendar' }), box('due', { w: W2, title: 'Due soon' }), box('countdown', { w: W2, label: 'Break', emoji: '🏖️' })] },
     money: { e: '💸', title: 'Money', d: 'Spending vs your budget, plus prices', secs: o => [box('money', {}), box('stocks', { w: W2, symbols: ['BTC'], span: '5d', title: 'Bitcoin' }), box('stocks', { w: W2, symbols: ['SPY'], span: '1d', title: 'S&P 500' })] },
-    morning: { e: '☀️', title: 'Today', d: 'An AI note on your day, weather, chores and news', secs: o => [box('today', { title: 'Today' }), box('wxnow', { w: W2, place: o.place }), box('chores', { w: W2 }), box('news', { topic: 'humanity' })] },
+    morning: { e: '☀️', title: 'Today', d: 'An AI note on your day, weather, chores and news', secs: o => [box('today', { title: 'Today', place: o.place }), box('wxnow', { w: W2, place: o.place }), box('chores', { w: W2 }), box('news', { topic: 'humanity' })] },
     dose: { e: '🔭', title: 'Daily dose', d: 'Space picture, word and quote of the day', secs: o => [box('daily', { what: 'space' }), box('daily', { w: W2, what: 'word' }), box('daily', { w: W2, what: 'quote' }), box('mood', {})] }
   };
   const TEAMNAME = { cricketpak: 'Pakistan cricket', cricketind: 'India cricket', laliga: 'La Liga', epl: 'Premier League', ucl: 'Champions League', nba: 'NBA', nfl: 'NFL', seahawks: 'Seahawks', huskiesfb: 'Huskies football', huskiesbb: 'Huskies basketball', mariners: 'Mariners', kraken: 'Kraken', barcelona: 'Barcelona', realmadrid: 'Real Madrid', arsenal: 'Arsenal', mancity: 'Man City', lakers: 'Lakers', warriors: 'Warriors', sounders: 'Sounders', cricket: 'cricket' };
@@ -124,7 +124,7 @@
       window.PAGEOPTS = o;
       const picks = CATS.map(c => c[0]).filter(k => this.picks.has(k));
       const home = this.start('My Day', this.look, '☀️', 'Everything for today, in one place.');
-      home.sections.push(mkSec('today', { title: 'Today' }));
+      home.sections.push(mkSec('today', { title: 'Today', place: this.place }));
       for (const k of picks) { const { type, ...p } = PEEK[k](o); home.sections.push(mkSec(type, p)); }
       for (const k of picks) makeReadyPage(k, o);
       state.cur = home.id; justAdded.clear();
@@ -133,9 +133,9 @@
     },
     buildProject() {
       const topic = this.topic.trim() || 'Our project', short = topic.length > 28 ? 'our app' : topic;
-      const o = { topic: topic.toLowerCase(), short, data: this.data };
+      const low = topic.charAt(0).toLowerCase() + topic.slice(1), o = { topic: low, short, data: this.data };
       const home = this.start(topic.slice(0, 30), this.look, '🚀', 'Our class project. Tap the tabs to see each part.');
-      home.sections.push(mkSec('card', { emoji: '🎯', title: 'In one sentence', text: `Our app helps people with ${topic.toLowerCase()}.` }));
+      home.sections.push(mkSec('card', { emoji: '🎯', title: 'In one sentence', text: `Our app helps people with ${low}.` }));
       const order = ['problem', 'solution', 'data', 'team', 'vote'].filter(k => this.pages.has(k) && !(k === 'data' && this.data === 'none'));
       for (const k of order.slice(0, 4)) { const ns = makeReadyPage(k, o); home.sections.push(mkSec('button', { label: `${PROJECT[k].e} ${PROJECT[k].title}`, to: ns.id, w: 2 })); }
       if (order.length > 4) { const ns = makeReadyPage(order[4], o); home.sections.push(mkSec('button', { label: `${PROJECT[order[4]].e} ${PROJECT[order[4]].title}`, to: ns.id })); }
