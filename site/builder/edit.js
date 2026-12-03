@@ -212,6 +212,7 @@ const EditPanel = {
       if (kind === 'long') return `<label class="wF"><span>${l}</span><textarea data-k="${k}" rows="3" maxlength="500">${esc(v)}</textarea></label>`;
       if (kind === 'list') return `<label class="wF"><span>${l} <small>one per line</small></span><textarea data-k="${k}" data-list="1" rows="4">${esc((v || []).join('\n'))}</textarea></label>`;
       if (kind === 'emoji') return `<label class="wF"><span>${l}</span><div class="wEmo"><input data-k="${k}" value="${esc(v)}" maxlength="8">${WEMO.map(e => `<button type="button" data-emo="${k}">${e}</button>`).join('')}</div></label>`;
+      if (kind === 'sketch') return `<div class="wF"><span>${l}</span><button type="button" class="wBtnRow" data-sketchf="1">✍️ ${x.strokes && x.strokes.length ? 'Draw again' : 'Start drawing'}</button></div>`;
       if (kind === 'photo') return `<div class="wF"><span>${l}</span><button type="button" class="wBtnRow" data-photo="set">${x.src ? '🔄 Change photo' : '📷 Insert photo'}</button></div>`;
       if (kind === 'pics') return `<div class="wF"><span>${l}</span><div class="wPics">${(x.pics || []).map((p, i) => `<span><img alt="" src="${esc(p.alt || p.src)}"><button type="button" data-rmpic="${i}" aria-label="Remove">✕</button></span>`).join('')}<button type="button" class="add" data-photo="add">＋</button></div></div>`;
       return `<label class="wF"><span>${l}</span><input data-k="${k}" ${kind === 'num' ? 'inputmode="decimal" data-num="1"' : ''} value="${esc(v ?? '')}" maxlength="120"></label>`;

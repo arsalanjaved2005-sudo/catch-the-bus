@@ -1,0 +1,52 @@
+/* ======================================================================
+   Sketch (sketch.js): the drawing pad, drawing boxes, page drawings
+   ====================================================================== */
+.s-sketch{display:flex;align-items:center;justify-content:center;min-height:82px;padding:6px;background:var(--skbg,var(--card))}
+.s-sketch .skSvg{width:100%;height:100%;max-height:100%;display:block}
+.s-sketch[data-st=clear]{padding:0}
+.skEmpty{width:100%;min-height:70px;border:1.5px dashed var(--cLine);border-radius:12px;background:none;color:var(--sDim);font:700 13px Inter,sans-serif}
+.mode-preview .skEmpty{border:0}
+.bgfx .pageSk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.wFullBody>.sec.s-sketch{align-items:center}
+
+/* the pad */
+html.skOpen{overflow:hidden}
+.skPad{position:fixed;inset:0;z-index:5000;background:#f5f3ee;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
+.skPad[hidden]{display:none}
+.skTop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 6px}
+.skTop b{font:800 17px "Inter Tight",Inter,sans-serif;color:#1c1b19}
+.skTop button{min-height:38px;padding:0 16px;border-radius:99px;font:700 14px Inter,sans-serif}
+.skCancel{background:#e9e6de;border:0;color:#1c1b19}
+.skHint{margin:0 16px 4px;text-align:center;font-size:12.5px;color:#6b6a65;line-height:1.35}
+.skStage{flex:1;min-height:0;display:grid;place-items:center;padding:8px}
+.skPaper{position:relative;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.12),0 0 0 1px rgba(0,0,0,.06);overflow:hidden;background-image:radial-gradient(circle,#e6e2d8 1px,transparent 1.3px);background-size:22px 22px}
+.skPaper[style*="background: rgb"],.skPaper[style*="background:#"]{background-image:none}
+.skPaper.page{background:var(--pg,#0b0d12);background-image:var(--pgi,none);border-radius:28px}
+.skPaper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.skGuide{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);pointer-events:none}
+.skGuide i{border-right:1px dashed rgba(47,91,234,.18)}
+.skPad.dark{background:#15171d}.skPad.dark .skTop b{color:#fff}.skPad.dark .skHint{color:#a3abc2}.skPad.dark .skCancel{background:#262a35;color:#fff}
+.skPad.dark .skTools{background:#1d2029;border-color:#2c3140}.skPad.dark .skPens button,.skPad.dark .skIc,.skPad.dark .skSizes{background:#262a35;color:#fff}
+.skTools{background:#fff;border-top:1px solid #e6e2d8;padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 10px);display:grid;gap:7px}
+.skRow{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+.skPens button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:56px;min-height:46px;border:0;border-radius:12px;background:#f1efe9;font:650 10.5px Inter,sans-serif;color:#55534d;padding:3px 4px}
+.skPens button span{font-size:19px;line-height:1}
+.skPens button[aria-pressed=true]{background:#1c1b19;color:#fff}
+.skPad.dark .skPens button[aria-pressed=true]{background:#fff;color:#111}
+.skSizes{display:flex;gap:2px;background:#f1efe9;border-radius:12px;padding:3px}
+.skSizes button{width:38px;height:34px;min-height:0;border:0;border-radius:9px;background:none;display:grid;place-items:center;padding:0}
+.skSizes i{width:var(--d);height:var(--d);border-radius:50%;background:var(--sc,#1c1b19);box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.skSizes button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.skPad.dark .skSizes button[aria-pressed=true]{background:#3a3f4d}
+.skIc{width:40px;height:40px;min-height:0;border:0;border-radius:12px;background:#f1efe9;font-size:18px;padding:0;color:#1c1b19}
+.skIc:disabled{opacity:.35}
+.skCols button{width:28px;height:28px;min-height:0;border-radius:50%;border:2px solid rgba(0,0,0,.1);padding:0}
+.skCols button[aria-pressed=true]{outline:2.5px solid #2f5bea;outline-offset:2px}
+.skMore{position:relative;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:16px;background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red);overflow:hidden;cursor:pointer}
+.skMore input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.skAI{min-height:44px;font-size:15px}
+@media (min-width:900px){.skTools{max-width:640px;margin:0 auto 14px;border:1px solid #e6e2d8;border-radius:20px;width:100%}}
+.skGuide.ghost{display:block;overflow:hidden}
+.skGhost{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+.skGhost>*{opacity:.35}
+.skGhost .sec.sel{outline:none}
