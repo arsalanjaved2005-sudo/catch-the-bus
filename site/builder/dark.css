@@ -1,0 +1,134 @@
+/* Dark builder: the whole builder uses the same calm, dark style as Free design
+   (bg #0e1014, panels #15181e / #1b1f27, lines #262a33, ink #e8ebf2, soft blue accent #8ea2ff).
+   Loaded last. Only the builder around the app changes here: the app on the phone keeps its own Look,
+   so kids can still make their app bright, bouncy or glassy from 🎨 Look. */
+:root{--paper:#0e1014;--panel:#15181e;--panel2:#1b1f27;--line:#262a33;--line2:#39415a;--ink:#e8ebf2;--dim:#8a91a3;
+  --spark:#8ea2ff;--sparkInk:#0b0d12;--focus:#8ea2ff;--selBg:#262c3b;--ring:rgba(142,162,255,.22);color-scheme:dark}
+body{background:var(--paper);color:var(--ink)}
+.primary{background:var(--spark);color:var(--sparkInk)}
+.primary:hover{filter:brightness(1.08)}
+.ghost{background:var(--panel2);border:1px solid var(--line);color:var(--ink)}
+.iconBtn:hover{background:var(--panel2)}
+input,textarea,select{color:var(--ink)}
+::placeholder{color:#5f6678}
+
+/* start screen */
+.start{background:radial-gradient(circle at 20% 0%,#1b2240,transparent 50%),var(--paper)}
+.spark{background:conic-gradient(from 200deg,#8ea2ff,#5ac8fa,#a99bff,#8ea2ff);box-shadow:inset 0 0 0 5px rgba(14,16,20,.35)}
+.pill,.newTag,.freeLink small{background:var(--selBg);color:var(--spark)}
+.way,.tpl,.choice,.feat,.pick,.qsChip,.ideas button,.emojis button{background:var(--panel);border-width:1px;border-color:var(--line);color:var(--ink)}
+.way{border-radius:16px;min-height:76px}
+.way:hover,.tpl:hover,.choice:hover,.feat:hover,.ideas button:hover{border-color:var(--line2);background:var(--panel2)}
+.choice[aria-checked=true],.feat[aria-pressed=true],.emojis button[aria-pressed=true],.pick[aria-checked=true]{border-color:var(--spark);background:var(--selBg);box-shadow:0 0 0 3px var(--ring)}
+.feat .ck{border-color:var(--line2)}
+.qsChip[aria-pressed="true"]{background:var(--spark);border-color:var(--spark);color:var(--sparkInk)}
+.qsLook.lk-serious{background:#fff;color:#222;border-color:transparent}
+.qsLook[aria-pressed="true"]{outline-color:var(--spark)}
+.bigInput{background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+.bigInput:focus{outline:2px solid var(--spark);border-color:transparent}
+.dots i{background:var(--line)}
+.dots i.on{background:var(--spark)}
+.tplCat{color:var(--dim)}
+
+/* editor */
+.top{background:var(--panel)}
+.projName:hover,.projName:focus{background:var(--paper);border-color:var(--line)}
+.screens{background:var(--panel)}
+.scrBtn{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.scrBtn[aria-current=true]{border-color:var(--spark);box-shadow:0 0 0 2px var(--ring)}
+.scrBtn[aria-current=true] .ic{color:var(--spark)}
+.addScr{border-color:var(--line2)}
+.stage{background:radial-gradient(circle at 50% 40%,#151820,#0a0b0e)}
+.phone{border-color:#000;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 24px 60px rgba(0,0,0,.6)}
+.phone::before{background:#000}
+.tools{background:var(--panel)}
+.tCat{background:var(--panel2);border-width:1px;border-color:var(--line);color:var(--ink);border-radius:12px}
+.tCat[aria-expanded=true]{border-color:var(--spark);background:var(--selBg)}
+.tTray{background:var(--panel);border-color:var(--line);box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.tItem{background:var(--panel2);border-width:1px;border-color:var(--line);color:var(--ink);border-radius:14px}
+.addGrid button,.styleRow button,.palRow button{background:var(--panel2);border-width:1px;border-color:var(--line);color:var(--ink)}
+.styleRow button[aria-pressed=true],.palRow button[aria-pressed=true]{border-color:var(--spark);box-shadow:0 0 0 3px var(--ring)}
+.palRow .sw i{border-color:rgba(255,255,255,.2)}
+@media(hover:hover){.tCat:hover,.tItem:hover,.addGrid button:hover{border-color:var(--line2)}}
+
+.side,.tplSide{background:var(--panel)}
+.sTab[aria-selected=true]{background:var(--panel2)}
+.steps{background:var(--panel2);border-color:var(--line)}
+.msg.bot{background:var(--panel2);border-color:var(--line)}
+.msg.me{background:var(--spark);color:var(--sparkInk)}
+.msg.miss{background:#2a1d22;border-color:#4a2a30}
+.msg.wait{background:linear-gradient(90deg,var(--panel2) 20%,#262c3b 50%,var(--panel2) 80%);background-size:200% 100%}
+.msg .mBtns button{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.msg .mBtns button.go{background:var(--spark);border-color:var(--spark);color:var(--sparkInk)}
+.chip{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.chip:hover{border-color:var(--line2)}
+.ask input{background:var(--paper);border-color:var(--line)}
+.ask input:focus{outline:2px solid var(--spark);border-color:transparent}
+.ask .mic.on{background:var(--selBg)}
+.ask.busy input{background:var(--panel2)}
+@keyframes pulse{50%{box-shadow:0 0 0 6px var(--ring)}}
+.mBar{background:var(--panel)}
+.phone.building::after{background:linear-gradient(110deg,transparent 30%,rgba(142,162,255,.28) 50%,transparent 70%);background-size:250% 100%}
+@keyframes glow{0%,60%{box-shadow:0 0 0 3px var(--spark),0 0 22px rgba(142,162,255,.5)}100%{box-shadow:0 0 0 0 transparent}}
+
+/* pop-ups on boxes */
+.swatches,.sizePick{background:var(--panel);box-shadow:0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.5)}
+.swatches button{border-color:rgba(255,255,255,.18)}
+.swatches .none{background:var(--panel2);color:var(--dim)}
+.sizePick button{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.sizePick p{color:var(--dim)}
+.grip{border-color:#0e1014}
+
+/* share box, toasts, try-my-app */
+.modal{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(0,0,0,.6)}
+.linkRow input{background:var(--paper);border-color:var(--line)}
+.shPhone li{color:var(--dim)}
+.shPhone i{background:var(--spark);color:var(--sparkInk)}
+.toast{background:#e8ebf2;color:#0b0d12;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.preview{background:#050608}
+.preview.shared .pExit{background:var(--spark);color:var(--sparkInk)}
+
+/* edit sheet and photo sheet */
+.wSheetWrap{background:rgba(0,0,0,.55)}
+.wSheet{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 -10px 40px rgba(0,0,0,.5)}
+@media (min-width:900px){.wSheetWrap.wSide .wSheet{border-color:var(--line);box-shadow:0 18px 50px rgba(0,0,0,.6)}}
+.wF>span,.wH,.wNote,.picWait,.picNote{color:var(--dim)}
+.wF input,.wF textarea,.wF select,.picFind input{background:var(--paper);border-color:var(--line);color:var(--ink)}
+.wF input:focus,.wF textarea:focus{outline-color:var(--spark)}
+.wSeg{background:var(--paper)}
+.wSeg button{color:var(--dim)}
+.wSeg button[aria-pressed=true]{background:var(--selBg);color:#fff;box-shadow:none}
+.wSw button{border-color:rgba(255,255,255,.15)}
+.wSw button[aria-pressed=true]{outline-color:var(--ink)}
+.wSw .none{background:var(--panel2);color:var(--dim)}
+.wEmo button{background:var(--panel2)}
+.wBtnRow,.picWays button{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.wPics .add{border-color:var(--line2);color:var(--dim)}
+.picRes button{background:var(--panel2)}
+
+/* sketch pad: dark tools around a white page */
+.skPad{background:#0e1014}
+.skPad .skTop b{color:#fff}.skPad .skHint{color:var(--dim)}
+.skCancel{background:var(--panel2);color:#fff}
+.skTools{background:var(--panel);border-color:var(--line)}
+.skPens button,.skIc,.skSizes{background:var(--panel2);color:#fff}
+.skPens button[aria-pressed=true]{background:#fff;color:#111}
+.skSizes button[aria-pressed=true]{background:#3a3f4d}
+@media (min-width:900px){.skTools{border-color:var(--line)}}
+
+/* shared app menu (⋯) */
+.amSheet{background:var(--panel);color:var(--ink)}
+.amGrab{background:var(--line2)}
+.amRow,.amSteps li{background:var(--panel2)}
+.amRow span span,.amSmall{color:var(--dim)}
+.amDone{background:var(--panel2);color:var(--ink)}
+.amDone.primary{background:var(--spark);color:var(--sparkInk)}
+.amSteps i{background:var(--spark);color:var(--sparkInk)}
+.amSteps .kbd{background:var(--paper);border-color:var(--line)}
+.amQr{background:#fff;border-radius:14px}
+.amHint{background:rgba(27,31,39,.96);box-shadow:0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.5)}
+.tpl .mini{border:1px solid var(--line2)}
+.qrBox svg{border-radius:12px;background:#fff}
+.styleRow{grid-template-columns:repeat(5,1fr)}.styleRow button{min-height:64px;font-size:13px}
+.feat[aria-pressed=true] .ck{background:var(--spark);border-color:var(--spark);color:var(--sparkInk)}
+@media(min-width:901px){.screens{background:transparent}.palRow{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.palRow button{min-height:60px}}

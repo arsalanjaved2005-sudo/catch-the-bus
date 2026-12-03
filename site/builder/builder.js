@@ -112,8 +112,9 @@ const PALS = {
   sunset: { name: 'Sunset', sw: ['#f77f00', '#ffba08', '#fff3e6'], '--accent': '#e85d04', '--sBg': '#fff3e6', '--hBg': '#f77f00', '--hInk': '#fff' },
   night: { name: 'Night', sw: ['#10131c', '#8b5cf6', '#1b2030'], '--accent': '#8b5cf6', '--sBg': '#10131c', '--card': '#1b2030', '--sInk': '#f1f3f8', '--sDim': '#a3abc2', '--hBg': '#1b2030', '--hInk': '#fff', '--cLine': '#2c3347' }
 };
-// Looks (styles). Calm and Bouncy use the colours above; Pulse, Bright and Glass have their own colour sets (see looks.css).
-const LOOKS = [['serious', '🧭', 'Calm'], ['goofy', '🎮', 'Bouncy'], ['pulse', '🖤', 'Pulse'], ['bright', '🎨', 'Bright'], ['glass', '🫧', 'Glass']];
+// Looks (styles). Dark (pulse) comes first: every new app starts dark. Light (serious) and Bubbly (goofy) use the colours above;
+// Dark, Bright and Glass have their own colour sets (see looks.css).
+const LOOKS = [['pulse', '🖤', 'Dark'], ['glass', '🫧', 'Glass'], ['bright', '🎨', 'Bright'], ['goofy', '🎈', 'Bubbly'], ['serious', '☀️', 'Light']];
 const DARK = '#0b0d12';
 const LOOK_PALS = {
   // Pulse: dark mode, one calm accent colour
@@ -1484,24 +1485,24 @@ function guessFeats(v, kind) {
   return f;
 }
 const TPLS = [
-  { id: 'blank-app', e: '✏️', name: 'Blank app', desc: 'Empty boxes. You decide everything.', theme: 'serious', pal: 'classic', title: 'My app', emoji: '', cmds: [null, null, null] },
-  { id: 'blank-dark', e: '🖤', name: 'Blank dark app', desc: 'Dark mode, calm colours. You decide the rest.', theme: 'pulse', pal: 'mono', title: 'My app', emoji: '', cmds: [null, null, null] },
-  { id: 'blank-game', e: '🎈', name: 'Blank game', desc: 'Bouncy and empty. Make any game.', theme: 'bright', pal: 'pop', title: 'My game', emoji: '🎉', cmds: [null, null, null] },
+  { id: 'blank-app', e: '✏️', name: 'Blank app', desc: 'Dark and calm, with empty boxes. You decide everything.', theme: 'pulse', pal: 'mono', title: 'My app', emoji: '', cmds: [null, null, null] },
+  { id: 'blank-bright', e: '🎈', name: 'Blank bright app', desc: 'Bright and bubbly instead of dark. You decide the rest.', theme: 'bright', pal: 'pop', title: 'My app', emoji: '', cmds: [null, null, null] },
+  { id: 'blank-game', e: '🎮', name: 'Blank game', desc: 'Dark and empty. Make any game.', theme: 'pulse', pal: 'violet', title: 'My game', emoji: '🎉', cmds: [null, null, null] },
   { id: 'bus', e: '🚌', name: 'Bus tracker', desc: 'Live buses, closest ones, bus count.', theme: 'pulse', pal: 'ice', title: 'Bus Buddy', emoji: '🚌', text: 'See every bus near you, live.', cmds: ['Add a map with live buses', 'Add a list of buses near me', 'Add a live count of buses'] },
-  { id: 'guess', e: '🎯', name: 'Guess the bus', desc: 'A game with score and timer.', theme: 'goofy', pal: 'classic', title: 'Bus Hunt', emoji: '🎯', text: 'Can you guess the bus?', cmds: ['Add a guess the bus game', 'Add a score', 'Add a 60 second timer'] },
-  { id: 'vote', e: '🗳️', name: 'Class vote', desc: 'Ask a question, everyone votes.', theme: 'bright', pal: 'grape', title: 'Class Vote', emoji: '🗳️', text: 'Tap your answer!', cmds: [{ type: 'poll', question: 'What should we do at recess?', options: ['Tag', 'Soccer', 'Drawing'] }, { type: 'text', text: 'Make your own question by tapping on it.' }] },
-  { id: 'todo', e: '✅', name: 'To-do list', desc: 'Things to do, with a timer.', theme: 'glass', pal: 'aurora', title: 'My Day', emoji: '✅', text: 'Tick things off as you go.', cmds: [{ type: 'check', title: 'Before school', items: ['Pack my bag', 'Eat breakfast', 'Catch the bus'] }, 'Add a 5 minute timer'] },
+  { id: 'guess', e: '🎯', name: 'Guess the bus', desc: 'A game with score and timer.', theme: 'pulse', pal: 'gold', title: 'Bus Hunt', emoji: '🎯', text: 'Can you guess the bus?', cmds: ['Add a guess the bus game', 'Add a score', 'Add a 60 second timer'] },
+  { id: 'vote', e: '🗳️', name: 'Class vote', desc: 'Ask a question, everyone votes.', theme: 'pulse', pal: 'violet', title: 'Class Vote', emoji: '🗳️', text: 'Tap your answer!', cmds: [{ type: 'poll', question: 'What should we do at recess?', options: ['Tag', 'Soccer', 'Drawing'] }, { type: 'text', text: 'Make your own question by tapping on it.' }] },
+  { id: 'todo', e: '✅', name: 'To-do list', desc: 'Things to do, with a timer.', theme: 'glass', pal: 'night', title: 'My Day', emoji: '✅', text: 'Tick things off as you go.', cmds: [{ type: 'check', title: 'Before school', items: ['Pack my bag', 'Eat breakfast', 'Catch the bus'] }, 'Add a 5 minute timer'] },
   { id: 'score', e: '🏆', name: 'Scoreboard', desc: 'Two teams, one timer.', theme: 'pulse', pal: 'ember', title: 'Scoreboard', emoji: '🏆', text: 'Who will win?', cmds: [{ type: 'score', label: 'Team A' }, { type: 'score', label: 'Team B', color: '#7b2cbf' }, 'Add a 60 second timer'] },
-  { id: 'facts', e: '💡', name: 'Fact cards', desc: 'Teach people about your topic.', theme: 'serious', pal: 'classic', title: 'Fun Facts', emoji: '💡', text: 'Things you might not know.', cmds: [{ type: 'card', emoji: '🌍', title: 'Fact 1', text: 'Write a fact here.' }, { type: 'card', emoji: '🚀', title: 'Fact 2', text: 'Write another fact.' }, { type: 'card', emoji: '🐙', title: 'Fact 3', text: 'One more!' }] },
-  { id: 'story', e: '📖', name: 'Story', desc: 'Pages that go on to the next part.', theme: 'goofy', pal: 'night', title: 'My Story', emoji: '📖', text: 'Once upon a time…', cmds: [{ type: 'sticker', emoji: '🚀' }, { type: 'text', text: 'Write the start of your story here.' }, { type: 'button', label: 'Next part', to: 'new:Part 2' }] },
-  { id: 'event', e: '🎪', name: 'Event', desc: 'Countdown and what to bring.', theme: 'bright', pal: 'sky', title: 'Field Trip', emoji: '🎪', text: 'Everything you need to know.', cmds: [{ type: 'card', emoji: '📍', title: 'When and where', text: 'Friday, 9 AM, at the front door.' }, { type: 'check', title: 'Bring', items: ['Lunch', 'Water', 'Jacket'] }, 'Add a 10 minute timer'] },
-  { id: 'about', e: '👋', name: 'About me', desc: 'Show who you are and what you love.', theme: 'glass', pal: 'sunset', title: 'All About Me', emoji: '👋', text: 'Hi! This is me.', cmds: [{ type: 'card', emoji: '🙋', title: 'My name is…', text: 'Write about you.' }, { type: 'card', emoji: '❤️', title: 'Things I love', text: 'Games, pizza, …' }, { type: 'poll', question: 'Guess my favourite colour!', options: ['Red', 'Blue', 'Green'] }] },
-  { id: 'science', e: '🔬', name: 'Science fair', desc: 'Question, guess, results, vote.', theme: 'serious', pal: 'forest', title: 'My Experiment', emoji: '🔬', text: 'What I wanted to find out.', cmds: [{ type: 'card', emoji: '❓', title: 'My question', text: '' }, { type: 'card', emoji: '🤔', title: 'My guess', text: '' }, { type: 'card', emoji: '📊', title: 'What happened', text: '' }, { type: 'poll', question: 'Did my guess come true?', options: ['Yes', 'No'] }] },
-  { id: 'trip', e: '🗺️', name: 'Trip planner', desc: 'Map, nearby buses, what to bring.', theme: 'serious', pal: 'ocean', title: 'Trip Planner', emoji: '🗺️', text: 'Get there on time.', cmds: ['Add a map with live buses', 'Add a list of buses near me', { type: 'check', title: 'Bring', items: ['Bus pass', 'Water', 'Snack'] }] },
-  { id: 'club', e: '⚽', name: 'Club page', desc: 'Meeting info, vote, sign up.', theme: 'goofy', pal: 'sunset', title: 'Our Club', emoji: '⚽', text: 'Everyone is welcome!', cmds: [{ type: 'card', emoji: '📅', title: 'We meet', text: 'Tuesdays after school.' }, { type: 'poll', question: 'What should we do next?', options: ['', '', ''] }, { type: 'button', label: 'Join us', to: 'new:Join' }] },
+  { id: 'facts', e: '💡', name: 'Fact cards', desc: 'Teach people about your topic.', theme: 'pulse', pal: 'ice', title: 'Fun Facts', emoji: '💡', text: 'Things you might not know.', cmds: [{ type: 'card', emoji: '🌍', title: 'Fact 1', text: 'Write a fact here.' }, { type: 'card', emoji: '🚀', title: 'Fact 2', text: 'Write another fact.' }, { type: 'card', emoji: '🐙', title: 'Fact 3', text: 'One more!' }] },
+  { id: 'story', e: '📖', name: 'Story', desc: 'Pages that go on to the next part.', theme: 'pulse', pal: 'violet', title: 'My Story', emoji: '📖', text: 'Once upon a time…', cmds: [{ type: 'sticker', emoji: '🚀' }, { type: 'text', text: 'Write the start of your story here.' }, { type: 'button', label: 'Next part', to: 'new:Part 2' }] },
+  { id: 'event', e: '🎪', name: 'Event', desc: 'Countdown and what to bring.', theme: 'pulse', pal: 'ice', title: 'Field Trip', emoji: '🎪', text: 'Everything you need to know.', cmds: [{ type: 'card', emoji: '📍', title: 'When and where', text: 'Friday, 9 AM, at the front door.' }, { type: 'check', title: 'Bring', items: ['Lunch', 'Water', 'Jacket'] }, 'Add a 10 minute timer'] },
+  { id: 'about', e: '👋', name: 'About me', desc: 'Show who you are and what you love.', theme: 'glass', pal: 'night', title: 'All About Me', emoji: '👋', text: 'Hi! This is me.', cmds: [{ type: 'card', emoji: '🙋', title: 'My name is…', text: 'Write about you.' }, { type: 'card', emoji: '❤️', title: 'Things I love', text: 'Games, pizza, …' }, { type: 'poll', question: 'Guess my favourite colour!', options: ['Red', 'Blue', 'Green'] }] },
+  { id: 'science', e: '🔬', name: 'Science fair', desc: 'Question, guess, results, vote.', theme: 'pulse', pal: 'mint', title: 'My Experiment', emoji: '🔬', text: 'What I wanted to find out.', cmds: [{ type: 'card', emoji: '❓', title: 'My question', text: '' }, { type: 'card', emoji: '🤔', title: 'My guess', text: '' }, { type: 'card', emoji: '📊', title: 'What happened', text: '' }, { type: 'poll', question: 'Did my guess come true?', options: ['Yes', 'No'] }] },
+  { id: 'trip', e: '🗺️', name: 'Trip planner', desc: 'Map, nearby buses, what to bring.', theme: 'pulse', pal: 'ice', title: 'Trip Planner', emoji: '🗺️', text: 'Get there on time.', cmds: ['Add a map with live buses', 'Add a list of buses near me', { type: 'check', title: 'Bring', items: ['Bus pass', 'Water', 'Snack'] }] },
+  { id: 'club', e: '⚽', name: 'Club page', desc: 'Meeting info, vote, sign up.', theme: 'pulse', pal: 'ember', title: 'Our Club', emoji: '⚽', text: 'Everyone is welcome!', cmds: [{ type: 'card', emoji: '📅', title: 'We meet', text: 'Tuesdays after school.' }, { type: 'poll', question: 'What should we do next?', options: ['', '', ''] }, { type: 'button', label: 'Join us', to: 'new:Join' }] },
   { id: 'quizshow', e: '🎤', name: 'Game show', desc: 'Two pages: play, then results.', theme: 'pulse', pal: 'violet', title: 'Game Show', emoji: '🎤', text: 'Are you ready?', cmds: [{ type: 'quiz' }, { type: 'score' }, { type: 'timer', secs: 30 }, { type: 'button', label: 'See results', to: 'new:Results' }] }
 ];
-const TPLCAT = { 'blank-app': 'Start fresh', 'blank-dark': 'Start fresh', 'blank-game': 'Start fresh', bus: 'Buses', guess: 'Buses', trip: 'Buses' };
+const TPLCAT = { 'blank-app': 'Start fresh', 'blank-bright': 'Start fresh', 'blank-game': 'Start fresh', bus: 'Buses', guess: 'Buses', trip: 'Buses' };
 TPLS.forEach(t => { t.cat = t.cat || TPLCAT[t.id] || 'School and fun'; });
 if (window.GAMES) TPLS.unshift(...GAMES.templates);
 const TPLCATS = ['Personal dashboards', 'World games', 'Real-data games', 'Real-world helpers', 'Buses', 'School and fun', 'Start fresh'];
@@ -1527,7 +1528,7 @@ function fromTemplate(t) {
   }
   state.cur = scr.id; justAdded.clear();
   openEditor();
-  say(`Here's your ${t.name.toLowerCase()} app. Change anything! Tap a box to change it, or use the tools at the top to put in more. Ask me here if you get stuck.`);
+  say(`Here's your ${t.name.toLowerCase().replace(/ app$/, '')} app. Change anything! Tap a box to change it, or use the tools at the top to put in more. Ask me here if you get stuck.`);
 }
 function wiz() {
   const el = $('wiz'), N = 4, dots = `<div class="dots">${Array.from({ length: N }, (_, i) => `<i class="${i <= W.step ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -1565,7 +1566,7 @@ function wiz() {
   } else if (W.step === 1) {
     el.innerHTML = `${dots}<h1>Is it a game or a helper?</h1><p class="say">${W.idea ? `“${esc(W.idea)}” sounds like a <b>${W.kind === 'game' ? 'game' : 'helper'}</b>. You choose.` : 'You choose.'}</p>
       <div class="choices" role="radiogroup">
-        <button class="choice" role="radio" type="button" data-k="game" aria-checked="${W.kind === 'game'}"><span class="e">🎮</span><b>A game</b><span>Fun, bright and bouncy</span></button>
+        <button class="choice" role="radio" type="button" data-k="game" aria-checked="${W.kind === 'game'}"><span class="e">🎮</span><b>A game</b><span>Fun to play, dark and sleek</span></button>
         <button class="choice" role="radio" type="button" data-k="helper" aria-checked="${W.kind === 'helper'}"><span class="e">🧭</span><b>A helper</b><span>Clean and calm, helps people</span></button>
       </div>${readyMade()}${nav('Next')}`;
     el.querySelectorAll('.choice').forEach(b => b.onclick = () => { W.kind = b.dataset.k; W.feats = guessFeats(W.idea, W.kind); wiz(); });
@@ -1605,16 +1606,16 @@ function next() {
   W.step++; wiz();
 }
 function build() {
-  const theme = W.kind === 'game' ? 'goofy' : 'serious', name = W.name.trim() || 'My app';
+  const theme = 'pulse', name = W.name.trim() || 'My app';
   const feats = FEATS.filter(f => W.feats.has(f.k));
   const hero = { id: uid(), type: 'hero', emoji: W.emoji, title: name, text: cap(W.idea.trim()) };
   const scr = { id: uid(), title: 'Home', sections: [hero].concat(feats.map(emptySec), [emptySec()]) };
-  state = { v: 2, id: uid(), name, idea: W.idea.trim(), theme, pal: 'classic', screens: [scr], cur: scr.id, chat: [] };
+  state = { v: 2, id: uid(), name, idea: W.idea.trim(), theme, pal: W.kind === 'game' ? 'violet' : 'mono', screens: [scr], cur: scr.id, chat: [] };
   sel = null; for (const f of feats) { interpretOne(f.cmd); sel = null; }
   justAdded.clear();
   state.steps = [{ k: 'name', text: 'Name your app', done: true }]
     .concat(feats.map(f => ({ k: f.k, text: f.step, done: false })))
-    .concat([{ k: 'empty', text: 'Tap the empty box at the bottom and pick something new.', done: false }, { k: 'look', text: 'Tap 🎨 Look on the toolbar and pick colours you like.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }, { k: 'share', text: 'Press Share so your class can open it.', done: false }]);
+    .concat([{ k: 'empty', text: 'Tap the empty box at the bottom and pick something new.', done: false }, { k: 'look', text: 'Tap 🎨 Look on the toolbar. Keep it dark, or make it bright and bubbly.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }, { k: 'share', text: 'Press Share so your class can open it.', done: false }]);
   openEditor('help');
   say(`Here is ${name}! ${W.emoji} I put in ${feats.map(f => f.label.toLowerCase()).join(', ')}. They already work. Try them!`);
   say(`Follow the steps above, one at a time. You can also type to me, like “make the buses bigger” or “add a timer”.`);
