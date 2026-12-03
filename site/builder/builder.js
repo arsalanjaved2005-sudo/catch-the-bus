@@ -1526,6 +1526,7 @@ function wiz() {
         <button class="way" type="button" data-w="q"><span class="e">🪄</span><span><b>Answer a few questions</b><span>I'll set it up for you, then you change anything.</span></span></button>
         <button class="way" type="button" data-w="t"><span class="e">🧩</span><span><b>Pick a template</b><span>Start from a game, a vote, a tracker and more.</span></span></button>
         <button class="way" type="button" data-w="b"><span class="e">✏️</span><span><b>Start with a blank app</b><span>Design it all yourself.</span></span></button>
+        <a class="way" href="free/"><span class="e">🎨</span><span><b>Free design <small class="newTag">New</small></b><span>Text boxes, fonts, shapes and pictures anywhere. No phone frame.</span></span></a>
       </div>${apps.length ? `<p class="pLabel" style="margin-top:22px">Keep building</p><div class="ideas">${apps.map(a => `<button type="button" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>` : ''}`;
     el.querySelectorAll('.way').forEach(b => b.onclick = () => { const w = b.dataset.w; if (w === 'q') W.step = 0; else if (w === 't') W.step = -2; else return fromTemplate(tplById('blank-app')); wiz(); });
     el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { state = allApps()[b.dataset.id]; openEditor(); });
