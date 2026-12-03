@@ -33,6 +33,18 @@
   const on = (root, sel, fn) => root.querySelectorAll(sel).forEach((b, i) => b.onclick = e => { stop(e); fn(b, i, e); });
   const point = (scr, n) => { if (n > 0) scr.emit('point', n); };
   const note = text => `<p class="gNote">${text}</p>`;
+  // Big score ring: value out of max, with a number and a label in the middle
+  const ring = (val, max, { size = 200, color = 'var(--accent)', big = val, label = '', emoji = '', width = 14, rc = '' } = {}) => {
+    const r = 50 - width / 2 / size * 100, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, max ? val / max : 0));
+    return `<div class="gRingBox" style="--rs:${size}px"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="${r}" stroke-width="${width / size * 100}"/><circle class="val" cx="50" cy="50" r="${r}" stroke="${color}" stroke-width="${width / size * 100}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" style="filter:drop-shadow(0 0 6px ${color.startsWith('var') ? 'transparent' : color + '88'})"/></svg><div class="gRingTxt">${emoji ? `<span class="e">${emoji}</span>` : ''}<b>${big}</b>${label ? `<small style="${rc ? 'color:' + rc : ''}">${label}</small>` : ''}</div></div>`;
+  };
+  // Small stat tiles: [[label, value, percent?, colour?], ...]
+  const statTiles = list => `<div class="gTiles" style="--n:${list.length}">${list.map(([l, v, p, c]) => `<div class="gTile"><span>${l}</span><b>${v}</b>${p != null ? `<i style="--p:${Math.max(4, Math.min(100, p))}%;${c ? '--tc:' + c : ''}"></i>` : ''}</div>`).join('')}</div>`;
+  // Bar chart: values with an optional colour function and which bar is "now"
+  const bars = (vals, { max = Math.max(1, ...vals), color = () => '', now = -1, title = '', right = '', left = '', end = '' } = {}) =>
+    `<div class="gChart"><div class="hd"><span>${title}</span><span>${right}</span></div><div class="gBars">${vals.map((v, i) => `<i class="${i === now ? 'now' : i > now && now >= 0 ? 'later' : ''}" style="height:${Math.max(3, v / max * 100)}%;${color(v) ? '--bc:' + color(v) : ''}"></i>`).join('')}</div>${left || end ? `<div class="gBarLbl"><span>${left}</span><span>${end}</span></div>` : ''}</div>`;
+  // End of a game: a score ring, a cheer and a button
+  const endScreen = (got, max, unit, cheer, btn = 'Play again') => `<div class="qEnd">${ring(got, max, { size: 156, big: got, label: `of ${max} ${unit}`, color: got >= max * .7 ? '#3ddc97' : got >= max * .4 ? '#ffd23f' : '#ff8a5b' })}<p>${cheer}</p><button class="qNext" type="button">${btn}</button></div>`;
 
   // ---------- Maps ----------
   const tiles = {
@@ -41,6 +53,8 @@
     plain: () => L.tileLayer(TILE + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 16, attribution: 'Map &copy; Esri' }),
     ocean: () => L.tileLayer(TILE + 'Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 13, maxZoom: 13, attribution: 'Map &copy; Esri' })
   };
+  // Maps stay small on the phone; the ⤢ button makes one bigger (and back)
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.gExpand'); if (!b) return; e.stopPropagation(); const m = b.closest('.gMap'); m.classList.toggle('big'); b.textContent = m.classList.contains('big') ? '⤡' : '⤢'; }, true);
   function makeMap(box, opts) {
     const m = L.map(box, Object.assign({ zoomControl: false, attributionControl: true, worldCopyJump: true, minZoom: 1 }, opts || {}));
     m.attributionControl.setPrefix(false);
@@ -136,7 +150,7 @@
   // ======================================================================
   const spot = {
     mount(el, x, scr) {
-      el.innerHTML = `<div class="gHead"><span>🌍 Where in the world?</span><small></small></div><div class="gMap tall"><div class="mapEl"></div><div class="gTip"></div></div><div class="gBody"></div>`;
+      el.innerHTML = `<div class="gHead"><span>🌍 Where in the world?</span><small></small></div><div class="gMap tall"><div class="mapEl"></div><button class="gExpand" type="button" aria-label="Bigger map">⤢</button><div class="gTip"></div></div><div class="gBody"></div>`;
       const head = el.querySelector('small'), body = el.querySelector('.gBody'), tip = el.querySelector('.gTip');
       const map = makeMap(el.querySelector('.mapEl'), { worldCopyJump: false });
       const photo = tiles.photo(), streets = tiles.streets(), layer = L.layerGroup().addTo(map);
@@ -175,7 +189,7 @@
       const end = () => {
         layer.clearLayers(); map.fitBounds(WORLD); head.textContent = '';
         const max = g.list.length * 5;
-        body.innerHTML = `<div class="qEnd"><div class="big">${g.stars} / ${max} ⭐</div><p>${g.stars >= max * .7 ? 'World explorer! 🌍' : g.stars >= max * .4 ? 'Nice travelling!' : 'The world is big. Try again?'}</p><button class="qNext" type="button">Play again</button></div>`;
+        body.innerHTML = endScreen(g.stars, max, 'stars ⭐', g.stars >= max * .7 ? 'World explorer! 🌍' : g.stars >= max * .4 ? 'Nice travelling!' : 'The world is big. Try again?');
         on(body, '.qNext', newGame);
       };
       newGame();
@@ -203,7 +217,7 @@
           ['📏', sizeClue(c)],
           ['🗣️', c.lang.length ? `People there speak ${c.lang.join(' and ')}.` : 'Many languages are spoken there.'],
           ['🤝', neighbourClue(c)],
-          ['🏳️', `Its flag: <span class="flag">${c.f}</span>`],
+          ['🏳️', `Its flag: ${flagImg(c, 56)}`],
           ['🏛️', `Its capital city is ${esc(c.cap)}.`]
         ];
         weather([c.ll]).then(([w]) => { const k = wxLook(w.code, w.day); r.list[1][1] = `Right now it is ${temp(w.c)} and ${k.w} ${k.e} there.`; if (!dead && g.list[g.i] === c) draw(r); })
@@ -228,7 +242,7 @@
       };
       const end = () => {
         head.textContent = '';
-        body.innerHTML = `<div class="qEnd"><div class="big">${g.pts} points</div><p>${g.pts >= 20 ? 'Super detective! 🕵️' : g.pts >= 10 ? 'Good sleuthing!' : 'Tricky ones. Try again?'}</p><button class="qNext" type="button">Play again</button></div>`;
+        body.innerHTML = endScreen(g.pts, g.list.length * 6, 'points', g.pts >= 20 ? 'Super detective! 🕵️' : g.pts >= 10 ? 'Good sleuthing!' : 'Tricky ones. Try again?');
         on(body, '.qNext', newGame);
       };
       body.innerHTML = '<p class="gAsk">Loading countries…</p>';
@@ -243,7 +257,7 @@
   const REGIONS = [['World', null], ['Americas', 'Americas'], ['Europe', 'Europe'], ['Africa', 'Africa'], ['Asia', 'Asia'], ['Oceania', 'Oceania']];
   const tapmap = {
     mount(el, x, scr) {
-      el.innerHTML = `<div class="gHead"><span>📍 Tap the Map</span><small></small></div><div class="gAskBig"></div><div class="gMap tall"><div class="mapEl"></div><div class="tBar2"><i></i></div></div><div class="gBody"></div>`;
+      el.innerHTML = `<div class="gHead"><span>📍 Tap the Map</span><small></small></div><div class="gAskBig"></div><div class="gMap tall"><div class="mapEl"></div><button class="gExpand" type="button" aria-label="Bigger map">⤢</button><div class="tBar2"><i></i></div></div><div class="gBody"></div>`;
       const head = el.querySelector('small'), ask = el.querySelector('.gAskBig'), body = el.querySelector('.gBody'), bar = el.querySelector('.tBar2 i');
       const map = makeMap(el.querySelector('.mapEl'), { worldCopyJump: false, maxZoom: 7 });
       tiles.plain().addTo(map); map.fitBounds(WORLD);
@@ -288,7 +302,7 @@
       };
       const end = () => {
         const pts = g.pts; clearInterval(tick); g.mark = {}; restyle(); ask.innerHTML = ''; head.textContent = '';
-        body.innerHTML = `<div class="qEnd"><div class="big">${pts} points</div><p>${pts >= 20 ? 'Map master! 🗺️' : pts >= 10 ? 'Great finding!' : 'Keep exploring!'}</p><button class="qNext" type="button">Play again</button></div>`;
+        body.innerHTML = endScreen(pts, g.list.length * 2, 'points', pts >= 16 ? 'Map master! 🗺️' : pts >= 8 ? 'Great finding!' : 'Keep exploring!');
         on(body, '.qNext', menu);
       };
       body.innerHTML = '<p class="gAsk">Loading the world map…</p>';
@@ -327,7 +341,7 @@
       const draw = () => {
         const c = g.c, n = g.guesses.length;
         head.textContent = g.practice ? 'Practice round' : `Puzzle #${dayNum()} · ${dayKey()}`;
-        const unlocked = [[1, '🌎', `It is in ${continent(c)}.`], [2, '🌡️', g.wx || 'Checking the live weather there…'], [3, '🔤', `Its name starts with “${esc(c.n[0])}”.`], [4, '🏳️', `Its flag: <span class="flag">${c.f}</span>`]].filter(([k]) => n >= k || over());
+        const unlocked = [[1, '🌎', `It is in ${continent(c)}.`], [2, '🌡️', g.wx || 'Checking the live weather there…'], [3, '🔤', `Its name starts with “${esc(c.n[0])}”.`], [4, '🏳️', `Its flag: ${flagImg(c, 56)}`]].filter(([k]) => n >= k || over());
         const rows = g.guesses.map(id => {
           const o = all.find(z => z.id === id); if (!o) return '';
           if (id === c.id) return `<div class="gRow hit"><span>${o.f} ${esc(o.n)}</span><b>🎉 That's it!</b></div>`;
@@ -376,14 +390,17 @@
       el.innerHTML = `<div class="gHead"><span>🌡️ Hotter or Colder?</span><small></small></div><div class="gBody"></div>`;
       const head = el.querySelector('small'), body = el.querySelector('.gBody');
       let W = null, g = null, dead = false, best = +(localStorage.getItem('hotcold-best') || 0);
-      const card = (i, show) => { const [n, f] = CITIES[i], w = W[i], k = wxLook(w.code, w.day); return `<div class="hcCard${show ? '' : ' hide'}"><span class="flag">${f}</span><b>${esc(n)}</b><span class="t">${show ? `${F(w.c)}°F` : '?'}</span><span class="w">${show ? `${k.e} ${k.w} · ${Math.round(w.c)}°C` : 'Hotter or colder?'}</span></div>`; };
+      const grad = c => c >= 27 ? '#ff9f1c,#ff3d6e' : c >= 16 ? '#ffd23f,#ff8a3d' : c >= 6 ? '#3ddc97,#20a4f3' : '#7fd3ff,#4361ee';
+      const card = (i, show) => { const [n, f] = CITIES[i], w = W[i], k = wxLook(w.code, w.day); return `<div class="hcBig${show ? '' : ' hide'}" style="${show ? `background:linear-gradient(150deg,${grad(w.c)})` : ''}"><span class="fl">${f}</span><span class="w">${show ? `${k.e} ${k.w} right now` : 'Hotter or colder?'}</span><span class="t">${show ? `${F(w.c)}°` : '??°'}</span><span class="n">${esc(n)}</span>${show ? `<span class="c">${Math.round(w.c)}°C</span>` : ''}</div>`; };
       const newGame = () => { const order = shuffle(CITIES.map((_, i) => i)); g = { order, a: order[0], k: 1, streak: 0 }; draw(); };
       const draw = (res) => {
         const b = g.order[g.k % g.order.length];
-        head.textContent = `Streak: ${g.streak} · Best: ${best}`;
-        body.innerHTML = `<p class="gAsk">${res ? '' : `Is it hotter or colder in <b>${esc(CITIES[b][0])}</b> than in ${esc(CITIES[g.a][0])} right now?`}</p><div class="hcPair">${card(g.a, true)}<span class="vs">vs</span>${card(b, !!res)}</div>
+        head.textContent = 'Live weather';
+        body.innerHTML = `<div class="hcStreak">${ring(g.streak, Math.max(best, 5), { size: 62, width: 7, color: '#ff8a3d' })}<div><span class="lbl2">Streak</span><b>🔥 ${g.streak} in a row · Best ${best}</b></div></div>
+          <div class="hcStack">${card(g.a, true)}<span class="vs2">VS</span>${card(b, !!res)}</div>
+          ${res ? '' : `<p class="gAsk">Is it hotter or colder in <b>${esc(CITIES[b][0])}</b> than in ${esc(CITIES[g.a][0])}?</p>`}
           ${res ? `<div class="gResult"><b>${res.ok ? 'Right! 🎉' : 'Not this time!'}</b><span>${esc(CITIES[b][0])} is ${res.same ? 'the same' : Math.abs(F(W[b].c) - F(W[g.a].c)) + '°F ' + (W[b].c > W[g.a].c ? 'hotter' : 'colder')}${res.same ? ' temperature' : ''}.</span></div><button class="qNext" type="button">${res.ok ? 'Keep going ➡️' : 'Play again'}</button>`
-            : `<div class="opts"><button type="button" data-v="1">🔥 Hotter</button><button type="button" data-v="-1">❄️ Colder</button></div>`}
+            : `<div class="opts hcBtns"><button type="button" data-v="1" class="hot">🔥 Hotter</button><button type="button" data-v="-1" class="cold">❄️ Colder</button></div>`}
           ${note(`Live weather from Open-Meteo, checked ${ago(g.at || Date.now())}.`)}`;
         on(body, '.opts button', btn => {
           const d = W[b].c - W[g.a].c, same = Math.round(d) === 0, ok = same || Math.sign(d) === +btn.dataset.v;
@@ -404,11 +421,11 @@
   // ======================================================================
   const FEEL = [[3, '🙂', 'Too small to feel. Only machines notice it.'], [4, '🚚', 'Feels like a big truck driving past.'], [5, '🍽️', 'Windows and dishes rattle. Things might fall off shelves.'], [6, '🧱', 'Strong! Walls can crack.'], [7, '🏚️', 'Very strong! Buildings can be damaged.'], [99, '🚨', 'Huge! It can knock down buildings and cause big waves called tsunamis.']];
   const feel = m => FEEL.find(r => m < r[0]);
-  const qColor = m => m >= 6 ? '#e5383b' : m >= 5 ? '#fb8500' : m >= 4 ? '#ffd23f' : '#8ac926';
+  const qColor = m => m >= 6 ? '#ff3d6e' : m >= 5 ? '#ff8a3d' : m >= 4 ? '#ffd23f' : '#3ddc97';
   const qWhere = p => { p = p || 'Somewhere'; const w = p.includes(',') ? p.split(',').pop().trim() : p.replace(/^.*? of /, ''); return { CA: 'California', NV: 'Nevada', MX: 'Mexico' }[w] || w; };
   const quakes = {
     mount(el, x, scr) {
-      el.innerHTML = `<div class="gHead"><span>🌋 Quake Watch</span><small></small></div><div class="gMap"><div class="mapEl"></div><div class="liveChip" hidden></div></div><div class="gBody"></div>`;
+      el.innerHTML = `<div class="gHead"><span>🌋 Quake Watch</span><small></small></div><div class="gMap"><div class="mapEl"></div><button class="gExpand" type="button" aria-label="Bigger map">⤢</button><div class="liveChip" hidden></div></div><div class="gBody"></div>`;
       const head = el.querySelector('small'), body = el.querySelector('.gBody'), chip = el.querySelector('.liveChip');
       const map = makeMap(el.querySelector('.mapEl'), { worldCopyJump: false, maxZoom: 10 });
       tiles.ocean().addTo(map); map.fitBounds(WORLD);
@@ -420,7 +437,7 @@
         Q = d.features.filter(f => f.properties.mag != null).map(f => ({ m: f.properties.mag, place: f.properties.place || 'Somewhere on Earth', t: f.properties.time, ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]], depth: f.geometry.coordinates[2] })).sort((a, b) => b.m - a.m);
         chip.hidden = false; chip.className = 'liveChip'; chip.innerHTML = `<i></i>${Q.length} quakes in the last day · live`;
         layer.clearLayers();
-        for (const q of Q.slice().reverse()) L.circleMarker(q.ll, { radius: 3 + q.m * 2, color: '#1c1b19', weight: 1, fillColor: qColor(q.m), fillOpacity: .85 }).addTo(layer).on('click', e => { L.DomEvent.stopPropagation(e); show(q); });
+        for (const q of Q.slice().reverse()) L.circleMarker(q.ll, { radius: 3 + q.m * 2, color: '#fff', weight: 1, opacity: .6, fillColor: qColor(q.m), fillOpacity: .9, className: 'qDot' }).addTo(layer).on('click', e => { L.DomEvent.stopPropagation(e); show(q); });
         if (!quiz) summary();
       }).catch(() => { chip.hidden = false; chip.className = 'liveChip stale'; chip.innerHTML = '<i></i>Couldn’t load earthquakes'; body.innerHTML = '<p class="gAsk">Couldn’t reach the earthquake service. Try again soon.</p>'; });
       const explain = q => { const [, e, t] = feel(q.m); return `<div class="gResult left"><b>${e} Size ${q.m.toFixed(1)} · ${esc(q.place)}</b><span>${ago(q.t)} · ${Math.round(q.depth * .6214)} miles under the ground</span><p>${t}</p></div>`; };
@@ -429,9 +446,12 @@
         if (!Q.length) { body.innerHTML = '<p class="gAsk">No big earthquakes in the last day. The Earth is calm!</p>'; return; }
         const big = Q[0], strong = Q.filter(q => q.m >= 4).length;
         head.textContent = `Biggest: size ${big.m.toFixed(1)}`;
-        body.innerHTML = `<p class="gAsk">Each dot is a real earthquake from the last 24 hours. Bigger dot = bigger shake. Tap a dot to learn about it.</p>${explain(big)}
-          <p class="gAsk">${strong} of them were size 4 or bigger, strong enough for people to feel.</p>
-          <button class="qNext" type="button">Quiz me! 🧠</button>${note('Live data from the U.S. Geological Survey (USGS).')}`;
+        const newest = Q.reduce((a, q) => q.t > a.t ? q : a, Q[0]);
+        body.innerHTML = statTiles([['Biggest', `<em style="color:${qColor(big.m)}">${big.m.toFixed(1)}</em>`, big.m * 12, qColor(big.m)], ['Felt it', strong, Q.length ? strong / Q.length * 100 : 0], ['Newest', ago(newest.t).replace(' ago', '').replace(' min', 'm').replace(/ hours?/, 'h')]])
+          + `<p class="gAsk">Each dot is a real earthquake from the last 24 hours. Bigger dot = bigger shake. Tap one to learn about it.</p>`
+          + `<div class="gList">${Q.slice(0, 5).map((q, i) => `<button type="button" class="gItem" data-i="${i}"><span class="gBadge" style="background:${qColor(q.m)};${q.m >= 6 ? 'color:#fff' : ''}">${q.m.toFixed(1)}</span><span><b>${esc(qWhere(q.place))}</b><small>${feel(q.m)[1]} ${esc(feel(q.m)[2].split('.')[0])} · ${ago(q.t)}</small></span></button>`).join('')}</div>`
+          + `<button class="qNext" type="button">Quiz me! 🧠</button>${note('Live data from the U.S. Geological Survey (USGS).')}`;
+        on(body, '.gItem', b => show(Q[+b.dataset.i]));
         on(body, '.qNext', startQuiz);
       };
       const show = q => { quiz = null; map.setView(q.ll, Math.max(map.getZoom(), 4)); body.innerHTML = explain(q) + '<button class="qNext soft" type="button">Back to all quakes</button>'; on(body, '.qNext', () => { map.fitBounds(WORLD); summary(); }); };
@@ -458,7 +478,7 @@
           if (ok) { quiz.pts++; point(scr, 1); markDid('quiz'); }
           if (quiz.i === 0) map.setView(Q[0].ll, 4);
           const nx = document.createElement('button'); nx.className = 'qNext'; nx.type = 'button'; nx.textContent = quiz.i + 1 < quiz.qs.length ? 'Next question ➡️' : 'See my score';
-          nx.onclick = e => { stop(e); quiz.i++; quiz.i < quiz.qs.length ? ask() : (body.innerHTML = `<div class="qEnd"><div class="big">${quiz.pts} / ${quiz.qs.length}</div><p>${quiz.pts === quiz.qs.length ? 'Earth scientist! 🌋' : 'Nice try!'}</p><button class="qNext" type="button">Back to the map</button></div>`, on(body, '.qNext', () => { map.fitBounds(WORLD); summary(); })); };
+          nx.onclick = e => { stop(e); quiz.i++; quiz.i < quiz.qs.length ? ask() : (body.innerHTML = endScreen(quiz.pts, quiz.qs.length, 'right', quiz.pts === quiz.qs.length ? 'Earth scientist! 🌋' : 'Nice try!', 'Back to the map'), on(body, '.qNext', () => { map.fitBounds(WORLD); summary(); })); };
           body.append(nx);
         });
       };
@@ -476,7 +496,7 @@
   const splitAtDateline = pts => { const out = [[]]; for (const p of pts) { const seg = out[out.length - 1], last = seg[seg.length - 1]; if (last && Math.abs(last[1] - p[1]) > 180) out.push([]); out[out.length - 1].push(p); } return out; };
   const iss = {
     mount(el, x, scr) {
-      el.innerHTML = `<div class="gHead"><span>🛰️ Space Station</span><small></small></div><div class="gMap"><div class="mapEl"></div><div class="liveChip" hidden></div></div><div class="gStats"><div><b class="v1">…</b><span>miles per hour</span></div><div><b class="v2">…</b><span>miles up</span></div><div><b class="v3">…</b><span>flying over</span></div></div><div class="gBody"></div>`;
+      el.innerHTML = `<div class="gHead"><span>🛰️ Space Station</span><small></small></div><div class="gMap"><div class="mapEl"></div><button class="gExpand" type="button" aria-label="Bigger map">⤢</button><div class="liveChip" hidden></div></div><div class="gTiles iss" style="--n:3;margin-top:12px"><div class="gTile"><span>Speed mph</span><b class="v1">…</b></div><div class="gTile"><span>Miles up</span><b class="v2">…</b></div><div class="gTile"><span>Over</span><b class="v3" style="font-size:15px">…</b></div></div><div class="gBody"></div>`;
       const head = el.querySelector('small'), body = el.querySelector('.gBody'), chip = el.querySelector('.liveChip');
       const map = makeMap(el.querySelector('.mapEl'), { worldCopyJump: false, maxZoom: 8 });
       tiles.photo().addTo(map); map.setView([20, 0], 1);
@@ -561,12 +581,15 @@
       let dead = false, where = ['Seattle', 47.61, -122.33];
       const load = () => {
         body.innerHTML = `<p class="gAsk">Checking the air in ${esc(where[0])}…</p>`;
-        getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${where[1].toFixed(2)}&longitude=${where[2].toFixed(2)}&current=us_aqi,pm2_5,uv_index`, 15 * 60000).then(d => {
+        getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${where[1].toFixed(2)}&longitude=${where[2].toFixed(2)}&current=us_aqi,pm2_5,uv_index&hourly=us_aqi&forecast_days=1&timezone=auto`, 15 * 60000).then(d => {
           if (dead) return;
           const v = Math.round(d.current.us_aqi ?? 0), uv = d.current.uv_index, lv = AQ.find(r => v <= r[0]);
           head.textContent = 'Live · ' + ago(Date.parse(d.current.time + 'Z') || Date.now());
-          body.innerHTML = `<div class="airBig" style="--aq:${lv[3]}"><span class="face">${lv[1]}</span><span><b>${lv[2]}</b><small>Air score ${v} in ${esc(where[0])}</small></span></div>
-            <div class="aqBar"><i style="left:${Math.min(100, v / 3)}%"></i></div><div class="aqScale"><span>0 clean</span><span>150</span><span>300 dirty</span></div>
+          const hours = (d.hourly && d.hourly.us_aqi || []).map(n => n ?? 0), nowH = d.hourly ? d.hourly.time.findIndex(t => t.slice(0, 13) === String(d.current.time).slice(0, 13)) : -1;
+          const aqColor = n => (AQ.find(r => n <= r[0]) || AQ[5])[3];
+          body.innerHTML = `<p class="gAsk" style="margin-bottom:0">Air score in <b>${esc(where[0])}</b></p>${ring(v, 200, { size: 168, width: 14, color: lv[3], emoji: lv[1], big: v, label: lv[2], rc: lv[3] })}
+            ${statTiles([['Sun (UV)', uv != null ? Math.round(uv) : '–', (uv || 0) / 11 * 100, '#ff9f1c'], ['Dust', d.current.pm2_5 != null ? Math.round(d.current.pm2_5) : '–', (d.current.pm2_5 || 0) / 75 * 100, '#5ac8fa'], ['Level', lv[2].split(' ')[0], v / 3, lv[3]]])}
+            ${hours.length ? bars(hours, { max: Math.max(100, ...hours), color: aqColor, now: nowH, title: 'Today', right: 'Midnight → midnight', left: '12am', end: '11pm' }) : ''}
             <p class="gAsk">${lv[4]}</p>
             <ul class="tipList">${lv[5].map(t => `<li>${esc(t)}</li>`).join('')}</ul>
             ${uv != null ? `<p class="gAsk">☀️ Sun strength (UV) is ${Math.round(uv)}. ${uv >= 6 ? 'Strong sun! Wear sunscreen and a hat.' : uv >= 3 ? 'Wear sunscreen if you stay out long.' : 'The sun is gentle right now.'}</p>` : ''}
@@ -585,31 +608,206 @@
     }
   };
 
+  // Flag pictures (emoji flags don't show on some computers)
+  // A flag picture, with the emoji flag shown instead if the picture can't load
+  const flagImg = (c, w = 80) => c && c.c2 ? `<img class="flagImg" alt="Flag" src="https://flagcdn.com/w${w <= 80 ? 160 : 320}/${c.c2}.png" style="width:${w}px" onerror="this.nextElementSibling.style.display='inline-block';this.remove()"><span class="flagEmoji">${c.f}</span>` : `<span class="flag">${c ? c.f : ''}</span>`;
+  const PLACES2 = [['Seattle', 47.61, -122.33], ['New York', 40.71, -74.01], ['Miami', 25.76, -80.19], ['Anchorage', 61.22, -149.9], ['London', 51.51, -0.13], ['Reykjavík', 64.15, -21.94], ['Cairo', 30.04, 31.24], ['Singapore', 1.35, 103.82], ['Tokyo', 35.68, 139.69], ['Sydney', -33.87, 151.21]];
+  const cityChips = (list, cur) => `<div class="chipRow"><button type="button" data-near>📍 Near me</button>${list.map(c => `<button type="button" data-c="${esc(c[0])}" class="${c[0] === cur ? 'on' : ''}">${esc(c[0])}</button>`).join('')}</div>`;
+  const wireChips = (body, list, set) => { on(body, '[data-c]', b => set(list.find(c => c[0] === b.dataset.c))); on(body, '[data-near]', () => locate(pos => set(['near you', pos[0], pos[1]]))); };
+  const hm = mins => { mins = Math.max(0, Math.round(mins)); const h = Math.floor(mins / 60), m = mins % 60; return h ? `${h}h ${m}m` : `${m}m`; };
+  const clock = iso => { const [h, m] = iso.slice(11, 16).split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+  const clockHtml = iso => clock(iso).replace(/ (am|pm)$/, '<small>$1</small>');
+  const isoMins = iso => { const [h, m] = iso.slice(11, 16).split(':').map(Number); return h * 60 + m; };
+
+  // ======================================================================
+  // 9. Weather Now: big live temperature, feels-like, wind, rain, next 12 hours
+  // ======================================================================
+  const tempColor = f => f >= 85 ? '#ff3d6e' : f >= 70 ? '#ff8a3d' : f >= 55 ? '#ffd23f' : f >= 40 ? '#3ddc97' : '#5ac8fa';
+  const weatherNow = {
+    mount(el, x, scr) {
+      el.innerHTML = `<div class="gHead"><span>🌤️ Weather now</span><small></small></div><div class="gBody"></div>`;
+      const head = el.querySelector('small'), body = el.querySelector('.gBody');
+      let dead = false, where = PLACES2[0];
+      const load = () => {
+        body.innerHTML = `<p class="gAsk">Checking the sky over ${esc(where[0])}…</p>`;
+        getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${where[1].toFixed(2)}&longitude=${where[2].toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto`, 10 * 60000).then(d => {
+          if (dead) return;
+          const c = d.current, k = wxLook(c.weather_code, c.is_day), f = F(c.temperature_2m);
+          const i0 = Math.max(0, d.hourly.time.findIndex(t => t.slice(0, 13) === c.time.slice(0, 13))), next = d.hourly.temperature_2m.slice(i0, i0 + 12).map(F), rain = d.hourly.precipitation_probability.slice(i0, i0 + 12);
+          const hi = F(d.daily.temperature_2m_max[0]), lo = F(d.daily.temperature_2m_min[0]), maxRain = Math.max(0, ...rain);
+          const wear = maxRain >= 50 ? '☔ Bring an umbrella or a rain jacket.' : f < 45 ? '🧥 Wear a warm coat.' : f < 60 ? '🧢 A jacket or hoodie is a good idea.' : f > 85 ? '🧴 Hot! Drink water and find shade.' : '😎 Nice weather. Have fun outside!';
+          head.textContent = 'Live · ' + c.time.slice(11, 16);
+          body.innerHTML = `<div class="wxBig"><span class="e">${k.e}</span><span class="t" style="--tc:${tempColor(f)}">${f}°</span><span class="d"><b>${esc(where[0])}</b>${cap(k.w)} · ${Math.round(c.temperature_2m)}°C<br>High ${hi}° · Low ${lo}°</span></div>
+            ${statTiles([['Feels like', F(c.apparent_temperature) + '°', (F(c.apparent_temperature) + 10) / 110 * 100, tempColor(F(c.apparent_temperature))], ['Wind', Math.round(c.wind_speed_10m * .6214) + '<small>mph</small>', c.wind_speed_10m / 50 * 100, '#5ac8fa'], ['Rain', maxRain + '%', maxRain, '#4361ee']])}
+            ${bars(next, { max: Math.max(...next) + 5, color: tempColor, now: 0, title: 'Next 12 hours', right: `${Math.min(...next)}° → ${Math.max(...next)}°`, left: 'Now', end: '+12h' })}
+            <div class="gResult left"><b>What to wear</b><p>${wear}</p></div>
+            ${cityChips(PLACES2, where[0])}${note('Live weather from Open-Meteo.')}`;
+          wireChips(body, PLACES2, w => { where = w; load(); }); markDid('stat');
+        }).catch(() => { body.innerHTML = '<p class="gAsk">Couldn’t get the weather right now. Try again soon.</p>'; });
+      };
+      load();
+      return { update() {}, destroy() { dead = true; } };
+    }
+  };
+
+  // ======================================================================
+  // 10. Sun Tracker: sunrise, sunset and how much daylight is left today
+  // ======================================================================
+  const daylight = {
+    mount(el, x, scr) {
+      el.innerHTML = `<div class="gHead"><span>🌅 Sun tracker</span><small></small></div><div class="gBody"></div>`;
+      const head = el.querySelector('small'), body = el.querySelector('.gBody');
+      let dead = false, where = PLACES2[0], iv = null;
+      const load = () => {
+        body.innerHTML = `<p class="gAsk">Finding the sun over ${esc(where[0])}…</p>`;
+        getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${where[1].toFixed(2)}&longitude=${where[2].toFixed(2)}&current=is_day&daily=sunrise,sunset,daylight_duration&forecast_days=1&timezone=auto`, 30 * 60000).then(d => {
+          if (dead) return;
+          const draw = () => {
+            const now = new Date(Date.now() + d.utc_offset_seconds * 1000).toISOString(), nm = isoMins(now), up = isoMins(d.daily.sunrise[0]), dn = isoMins(d.daily.sunset[0]), len = d.daily.daylight_duration[0] / 60;
+            const day = nm >= up && nm < dn, left = dn - nm, done = Math.max(0, Math.min(len, nm - up));
+            head.textContent = `Local time ${clock(now)}`;
+            body.innerHTML = `${ring(day ? done : len, len || 1, { size: 168, width: 14, color: day ? '#ffb020' : '#7a7fff', emoji: day ? '☀️' : '🌙', big: day ? hm(left) : nm < up ? hm(up - nm) : hm(24 * 60 - nm + up), label: day ? 'of sun left' : 'until sunrise', rc: day ? '#ffb020' : '#a99bff' })}
+              ${statTiles([['Sunrise', clockHtml(d.daily.sunrise[0])], ['Sunset', clockHtml(d.daily.sunset[0])], ['Daylight', hm(len)]])}
+              <p class="gAsk">${len > 15 * 60 ? `Wow! ${esc(where[0])} gets a very long day right now.` : len < 9 * 60 ? `Short day in ${esc(where[0])}! The sun sets early.` : 'Near the equator, days are about 12 hours long all year.'} Try a place far north and a place far south to compare.</p>
+              ${cityChips(PLACES2, where[0])}${note('Sun times from Open-Meteo.')}`;
+            wireChips(body, PLACES2, w => { where = w; load(); });
+          };
+          clearInterval(iv); draw(); iv = setInterval(() => { if (!body.contains(document.activeElement)) draw(); }, 60000); markDid('stat');
+        }).catch(() => { body.innerHTML = '<p class="gAsk">Couldn’t find the sun times right now. Try again soon.</p>'; });
+      };
+      load();
+      return { update() {}, destroy() { dead = true; clearInterval(iv); } };
+    }
+  };
+
+  // ======================================================================
+  // 11. Goal rings: three daily goals that fill up as you tap
+  // ======================================================================
+  const RINGCOL = ['#ff3d6e', '#3ddc97', '#5ac8fa'];
+  const goals = {
+    mount(el, x, scr) {
+      el.innerHTML = `<div class="gHead"><span>🎯 Today's goals</span><small></small></div><div class="gBody"></div>`;
+      const head = el.querySelector('small'), body = el.querySelector('.gBody');
+      const key = () => 'goals-' + x.id + '-' + dayKey();
+      let got = []; try { got = JSON.parse(localStorage.getItem(key())) || []; } catch {}
+      const G = () => (findSec(x.id) || x).goals;
+      const draw = () => {
+        const list = G(), sizes = [168, 126, 84];
+        const all = list.every((gl, i) => (got[i] || 0) >= gl.n);
+        head.textContent = all ? 'All done! 🎉' : new Date().toLocaleDateString(undefined, { weekday: 'long' });
+        body.innerHTML = `<div class="gRings">${list.map((gl, i) => `<div class="gRingLayer" style="--rs:${sizes[i]}px">${ring(got[i] || 0, gl.n, { size: sizes[i], width: 17, color: RINGCOL[i], big: '' })}</div>`).join('')}<div class="gRingMid">${all ? '🏆' : Math.round(list.reduce((a, gl, i) => a + Math.min(1, (got[i] || 0) / gl.n), 0) / list.length * 100) + '%'}</div></div>
+          <div class="gList">${list.map((gl, i) => `<div class="gItem"><span class="gBadge" style="background:${RINGCOL[i]}">${gl.e}</span><span style="flex:1"><b class="gl" data-i="${i}">${esc(gl.l)}</b><small>${got[i] || 0} of ${gl.n} ${esc(gl.u)}</small></span><button type="button" class="gPlus" data-i="${i}">+${gl.step}</button></div>`).join('')}</div>
+          <p class="gNote">Goals fill up on this phone and start fresh every day.</p>`;
+        on(body, '.gPlus', b => { const i = +b.dataset.i, gl = G()[i], was = (got[i] || 0) >= gl.n; got[i] = Math.min(gl.n * 2, (got[i] || 0) + gl.step); if (!was && got[i] >= gl.n) { point(scr, 1); toast(`${gl.e} ${gl.l} goal done!`); } try { localStorage.setItem(key(), JSON.stringify(got)); } catch {} markDid('score'); draw(); });
+        if (scr.mode === 'edit') body.querySelectorAll('.gl').forEach(n => { n.contentEditable = 'true'; n.onclick = stop; n.onkeydown = e => { stop(e); if (e.key === 'Enter') { e.preventDefault(); n.blur(); } }; n.onfocus = () => checkpoint(); n.oninput = () => { const xx = findSec(x.id); if (xx) { xx.goals[+n.dataset.i].l = n.innerText.trim(); save(); } }; });
+      };
+      draw();
+      return { update() { if (!body.contains(document.activeElement)) draw(); } };
+    }
+  };
+
+  // ======================================================================
+  // 12. Countdown: a big ring counting down to a day you pick
+  // ======================================================================
+  const countdown = {
+    mount(el, x, scr) {
+      el.innerHTML = `<div class="gHead"><span class="cdLbl" data-ph="Name your big day"></span><small></small></div><div class="gBody"></div>`;
+      const lbl = el.querySelector('.cdLbl'), head = el.querySelector('small'), body = el.querySelector('.gBody');
+      editable(lbl, x.id, 'label', scr);
+      let iv = null;
+      const draw = () => {
+        const xx = findSec(x.id) || x, end = new Date(xx.date + 'T' + (xx.time || '09:00')), from = new Date(xx.from || Date.now() - 864e5 * 7), ms = end - Date.now();
+        const total = Math.max(1, end - from), d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
+        setText(lbl, xx.label);
+        head.textContent = end.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        const keep = body.querySelector('input:focus');
+        if (keep) return;
+        body.innerHTML = (ms <= 0 ? `<div class="qEnd">${ring(1, 1, { size: 156, color: '#3ddc97', emoji: xx.emoji || '🎉', big: 'Today!', label: "It's here" })}</div>`
+          : `${ring(total - ms, total, { size: 168, width: 14, emoji: xx.emoji || '📅', big: d, label: d === 1 ? 'day to go' : 'days to go' })}${statTiles([['Hours', h], ['Minutes', m], ['Seconds', sec]])}`)
+          + (scr.mode === 'edit' ? `<div class="cdEdit"><label>Pick the day <input type="date" value="${esc(xx.date)}"></label><label>Time <input type="time" value="${esc(xx.time || '09:00')}"></label></div>` : '');
+        body.querySelectorAll('input').forEach(inp => { inp.onclick = stop; inp.onkeydown = stop; inp.onchange = () => { const y = findSec(x.id); if (!y) return; checkpoint(); y[inp.type] = inp.value; y.from = Date.now(); save(); inp.blur(); draw(); }; });
+      };
+      draw(); iv = setInterval(draw, 1000);
+      return { update() { draw(); }, destroy() { clearInterval(iv); } };
+    }
+  };
+
+  // ======================================================================
+  // 13. Flag Frenzy: a flag, 4 choices, beat the ring timer
+  // ======================================================================
+  const flags = {
+    mount(el, x, scr) {
+      el.innerHTML = `<div class="gHead"><span>🏳️ Flag Frenzy</span><small></small></div><div class="gBody"></div>`;
+      const head = el.querySelector('small'), body = el.querySelector('.gBody');
+      let all = null, g = null, dead = false, tick = null;
+      const SECS = 10, ROUNDS = 10;
+      const newGame = () => { const pool = shuffle(all.filter(c => c.shape && c.c2)); g = { list: pool.slice(0, ROUNDS), i: 0, pts: 0, streak: 0 }; round(); };
+      const round = () => {
+        const c = g.list[g.i], opts = shuffle([c, ...shuffle(all.filter(o => o.shape && o.id !== c.id && (o.r === c.r || Math.random() < .3))).slice(0, 3)]);
+        let left = SECS * 10, answered = false;
+        head.textContent = `${g.i + 1} of ${ROUNDS} · ${g.pts} points${g.streak >= 2 ? ` · 🔥${g.streak}` : ''}`;
+        body.innerHTML = `<div class="flagStage"><div class="flagTimer">${ring(SECS, SECS, { size: 64, width: 7, big: SECS })}</div>${flagImg(c, 150)}</div><p class="gAsk" style="text-align:center"><b>Whose flag is this?</b></p><div class="opts small">${opts.map(o => `<button type="button" data-id="${o.id}">${esc(o.n)}</button>`).join('')}</div>`;
+        const tr = () => { const rb = body.querySelector('.flagTimer'); if (rb) rb.innerHTML = ring(left / 10, SECS, { size: 64, width: 7, big: Math.ceil(left / 10), color: left > 30 ? 'var(--accent)' : '#ff3d6e' }); };
+        const answer = id => {
+          if (answered) return; answered = true; clearInterval(tick);
+          const ok = id === c.id, got = ok ? 1 + (left > SECS * 5 ? 1 : 0) : 0;
+          if (ok) { g.streak++; g.pts += got; point(scr, got); markDid('quiz'); } else g.streak = 0;
+          body.querySelectorAll('.opts button').forEach(b => { b.disabled = true; if (b.dataset.id === c.id) b.classList.add('right'); else if (b.dataset.id === id) b.classList.add('wrong'); });
+          const nx = document.createElement('div');
+          nx.innerHTML = `<div class="gResult"><b>${ok ? `Yes! +${got}${got > 1 ? ' ⚡ fast!' : ''}` : id ? 'Not quite!' : '⏰ Time’s up!'}</b><span>${c.f} ${esc(c.n)} · capital ${esc(c.cap || '–')}</span></div><button class="qNext" type="button">${g.i + 1 < ROUNDS ? 'Next flag ➡️' : 'See my score'}</button>`;
+          body.append(nx); on(nx, '.qNext', () => { g.i++; g.i < ROUNDS ? round() : end(); });
+        };
+        on(body, '.opts button', b => answer(b.dataset.id));
+        clearInterval(tick); tick = setInterval(() => { left--; if (left % 5 === 0) tr(); if (left <= 0) answer(null); }, 100);
+      };
+      const end = () => { head.textContent = ''; body.innerHTML = endScreen(g.pts, ROUNDS * 2, 'points', g.pts >= 15 ? 'Flag legend! 🏆' : g.pts >= 8 ? 'Great flag spotting!' : 'Keep practising!'); on(body, '.qNext', newGame); };
+      body.innerHTML = '<p class="gAsk">Loading flags…</p>';
+      World.countries().then(c => { all = c; if (!dead) newGame(); }).catch(() => { body.innerHTML = '<p class="gAsk">Couldn’t load the flags. Check the internet and try again.</p>'; });
+      return { update() {}, destroy() { dead = true; clearInterval(tick); } };
+    }
+  };
+
   // ---------- What the builder gets ----------
-  const types = { spot, clues, tapmap, daily, hotcold, quakes, iss, air };
+  const types = { spot, clues, tapmap, daily, hotcold, quakes, iss, air, wxnow: weatherNow, daylight, goals, countdown, flags };
   window.GAMES = {
     types,
     // minCols / cols: how wide each box wants to be on the 4-square-wide phone grid
     info: {
       spot: { name: 'Spot the Place', e: '🌍', d: 'Guess where a space photo is', cols: 4, minCols: 2, words: /geograph|where in the world|spot the place|guess (the |a )?(place|location)|satellite game|travel game/ },
       clues: { name: 'Country Clues', e: '🕵️', d: 'Guess the country from clues', cols: 4, minCols: 2, words: /countr(y|ies).*(clue|guess|quiz)|clue|guess (the |a )?country|detective/ },
-      tapmap: { name: 'Tap the Map', e: '📍', d: 'Find countries on a map, fast', cols: 4, minCols: 2, words: /tap the map|find (the )?countr|map quiz|countries game|map game|flag/ },
+      tapmap: { name: 'Tap the Map', e: '📍', d: 'Find countries on a map, fast', cols: 4, minCols: 2, words: /tap the map|find (the )?countr|map quiz|countries game|map game/ },
       daily: { name: 'Mystery Place', e: '🧩', d: 'A new puzzle every day', cols: 4, minCols: 2, words: /daily|of the day|every day|mystery|puzzle/ },
-      hotcold: { name: 'Hotter or Colder', e: '🌡️', d: 'Which city is warmer now?', cols: 4, minCols: 2, words: /hotter|colder|temperature|weather/ },
+      hotcold: { name: 'Hotter or Colder', e: '🌡️', d: 'Which city is warmer now?', cols: 4, minCols: 2, words: /hotter|colder|temperature game|weather game/ },
       quakes: { name: 'Quake Watch', e: '🌋', d: 'Real earthquakes from today', cols: 4, minCols: 2, words: /earthquake|quake|volcano|shak/ },
       iss: { name: 'Space Station', e: '🛰️', d: 'Track it live, guess its path', cols: 4, minCols: 2, words: /space station|\biss\b|astronaut|satellite tracker|outer space/ },
-      air: { name: 'Air Check', e: '🌬️', d: 'How clean is the air today?', cols: 4, minCols: 2, words: /\bair\b|pollution|smog|smoke|asthma/ }
+      air: { name: 'Air Check', e: '🌬️', d: 'How clean is the air today?', cols: 4, minCols: 2, words: /\bair\b|pollution|smog|smoke|asthma/ },
+      flags: { name: 'Flag Frenzy', e: '🏳️', d: 'Name the flag before time runs out', cols: 4, minCols: 2, words: /\bflags?\b/ },
+      wxnow: { name: 'Weather Now', e: '🌤️', d: 'Live weather and what to wear', cols: 4, minCols: 2, words: /weather now|what to wear|umbrella/ },
+      daylight: { name: 'Sun Tracker', e: '🌅', d: 'Sunrise, sunset, daylight left', cols: 4, minCols: 2, words: /sunrise|sunset|daylight|\bsun\b/ },
+      goals: { name: 'Goal Rings', e: '🎯', d: 'Fill 3 rings with daily goals', cols: 4, minCols: 2, words: /goal|habit|rings?\b|fitness|exercise|workout|steps/ },
+      countdown: { name: 'Countdown', e: '📅', d: 'Days left until a big day', cols: 4, minCols: 2, words: /countdown|count down|days (left|until)|until my|birthday|holiday/ }
+    },
+    // Starting settings for a new box of each kind
+    defaults(type) {
+      if (type === 'goals') return { goals: [{ e: '🏃', l: 'Move', n: 30, u: 'minutes', step: 5 }, { e: '📚', l: 'Read', n: 20, u: 'pages', step: 5 }, { e: '💧', l: 'Water', n: 8, u: 'cups', step: 1 }] };
+      if (type === 'countdown') { const d = new Date(Date.now() + 7 * 864e5); return { label: 'Our big day', emoji: '🎉', date: d.toISOString().slice(0, 10), time: '09:00', from: Date.now() }; }
+      return types[type] ? {} : undefined;
     },
     match(text) { const t = String(text || '').toLowerCase(); for (const [k, v] of Object.entries(this.info)) if (v.words.test(t)) return k; return null; },
     templates: [
-      { id: 'g-spot', cat: 'World games', e: '🌍', type: 'spot', name: 'Spot the Place', desc: 'Look at a real photo from space. Guess where it is!', theme: 'goofy', pal: 'ocean', title: 'Where in the World?', emoji: '🌍', text: 'Look around from space, then guess!', cmds: [{ type: 'spot' }, { type: 'score', label: 'My stars' }, { type: 'card', emoji: '💡', title: 'How to play', text: 'Move and zoom the space photo. Look for clues like water, roads, mountains and buildings. Then tap your guess on the world map. The closer you are, the more stars you get!' }] },
-      { id: 'g-clues', cat: 'World games', e: '🕵️', type: 'clues', name: 'Country Clues', desc: 'Clues pop up one by one. Guess early for more points.', theme: 'goofy', pal: 'sunset', title: 'Country Detective', emoji: '🕵️', text: 'Can you guess the country?', cmds: [{ type: 'clues' }, { type: 'score', label: 'Points' }, { type: 'timer', secs: 60, label: 'Race the clock' }] },
-      { id: 'g-tapmap', cat: 'World games', e: '📍', type: 'tapmap', name: 'Tap the Map', desc: 'Find 10 countries before the timer runs out.', theme: 'goofy', pal: 'night', title: 'Map Master', emoji: '📍', text: 'Find the country, fast!', cmds: [{ type: 'tapmap' }, { type: 'score', label: 'Points' }] },
-      { id: 'g-daily', cat: 'World games', e: '🧩', type: 'daily', name: 'Mystery Place of the Day', desc: 'Everyone gets the same puzzle. 6 tries.', theme: 'serious', pal: 'classic', title: 'Mystery Place', emoji: '🧩', text: 'A new mystery country every day.', cmds: [{ type: 'daily' }, { type: 'card', emoji: '🔥', title: 'Warmer or colder?', text: 'Each guess shows how far away the mystery country is and which way to go. Every wrong guess unlocks a new clue.' }, { type: 'poll', question: 'How many tries did you need?', options: ['1-2', '3-4', '5-6', 'Did not get it'] }] },
-      { id: 'g-hotcold', cat: 'Real-data games', e: '🌡️', type: 'hotcold', name: 'Hotter or Colder', desc: 'Real weather right now. Which city is warmer?', theme: 'goofy', pal: 'sunset', title: 'Hotter or Colder', emoji: '🌡️', text: 'Real weather from around the world!', cmds: [{ type: 'hotcold' }, { type: 'score', label: 'Points' }, { type: 'card', emoji: '💡', title: 'Did you know?', text: 'Places near the equator are warm all year. Places far north or south have big summers and winters.' }] },
-      { id: 'g-quakes', cat: 'Real-data games', e: '🌋', type: 'quakes', name: 'Quake Watch', desc: 'Real earthquakes from today, explained simply.', theme: 'serious', pal: 'night', title: 'Quake Watch', emoji: '🌋', text: 'Every real earthquake from the last day.', cmds: [{ type: 'quakes' }, { type: 'card', emoji: '🧩', title: 'Why does the ground shake?', text: 'The outside of the Earth is made of giant puzzle pieces called plates. They move very slowly. When they get stuck and then slip, the ground shakes.' }, { type: 'check', title: 'Earthquake safety', items: ['Drop to the ground', 'Cover your head under a table', 'Hold on until it stops'] }] },
-      { id: 'g-iss', cat: 'Real-data games', e: '🛰️', type: 'iss', name: 'Space Station Tracker', desc: 'See it live. Guess where it flies next.', theme: 'serious', pal: 'night', title: 'Space Station Tracker', emoji: '🛰️', text: 'Astronauts are flying over us right now.', cmds: [{ type: 'iss' }, { type: 'score', label: 'Points' }, { type: 'card', emoji: '🚀', title: 'Fun fact', text: 'The space station goes around the Earth about 16 times a day. The astronauts see 16 sunrises every day!' }] },
-      { id: 'g-air', cat: 'Real-world helpers', e: '🌬️', type: 'air', name: 'Air Check', desc: 'Is the air clean today? Tips to stay healthy.', theme: 'serious', pal: 'forest', title: 'Air Check', emoji: '🌬️', text: 'Is the air clean today?', cmds: [{ type: 'air' }, { type: 'check', title: 'Ways to help clean air', items: ['Walk, bike or take the bus', 'Turn off lights you aren’t using', 'Plant a tree or a flower'] }, { type: 'poll', question: 'How do you get to school?', options: ['Walk', 'Bike', 'Bus', 'Car'] }] }
+      { id: 'g-spot', cat: 'World games', e: '🌍', type: 'spot', name: 'Spot the Place', desc: 'Look at a real photo from space. Guess where it is!', theme: 'glass', pal: 'sky', title: 'Where in the World?', emoji: '🌍', text: 'Look around from space, then guess!', cmds: [{ type: 'spot' }, { type: 'score', label: 'My stars' }, { type: 'card', emoji: '💡', title: 'How to play', text: 'Move and zoom the space photo. Look for clues like water, roads, mountains and buildings. Then tap your guess on the world map. The closer you are, the more stars you get!' }] },
+      { id: 'g-clues', cat: 'World games', e: '🕵️', type: 'clues', name: 'Country Clues', desc: 'Clues pop up one by one. Guess early for more points.', theme: 'bright', pal: 'pop', title: 'Country Detective', emoji: '🕵️', text: 'Can you guess the country?', cmds: [{ type: 'clues' }, { type: 'score', label: 'Points' }, { type: 'timer', secs: 60, label: 'Race the clock' }] },
+      { id: 'g-tapmap', cat: 'World games', e: '📍', type: 'tapmap', name: 'Tap the Map', desc: 'Find 10 countries before the timer runs out.', theme: 'pulse', pal: 'ice', title: 'Map Master', emoji: '📍', text: 'Find the country, fast!', cmds: [{ type: 'tapmap' }, { type: 'score', label: 'Points' }] },
+      { id: 'g-daily', cat: 'World games', e: '🧩', type: 'daily', name: 'Mystery Place of the Day', desc: 'Everyone gets the same puzzle. 6 tries.', theme: 'pulse', pal: 'violet', title: 'Mystery Place', emoji: '🧩', text: 'A new mystery country every day.', cmds: [{ type: 'daily' }, { type: 'card', emoji: '🔥', title: 'Warmer or colder?', text: 'Each guess shows how far away the mystery country is and which way to go. Every wrong guess unlocks a new clue.' }, { type: 'poll', question: 'How many tries did you need?', options: ['1-2', '3-4', '5-6', 'Did not get it'] }] },
+      { id: 'g-hotcold', cat: 'Real-data games', e: '🌡️', type: 'hotcold', name: 'Hotter or Colder', desc: 'Real weather right now. Which city is warmer?', theme: 'pulse', pal: 'ember', title: 'Hotter or Colder', emoji: '🌡️', text: 'Real weather from around the world!', cmds: [{ type: 'hotcold' }, { type: 'score', label: 'Points' }, { type: 'card', emoji: '💡', title: 'Did you know?', text: 'Places near the equator are warm all year. Places far north or south have big summers and winters.' }] },
+      { id: 'g-quakes', cat: 'Real-data games', e: '🌋', type: 'quakes', name: 'Quake Watch', desc: 'Real earthquakes from today, explained simply.', theme: 'pulse', pal: 'mono', title: 'Quake Watch', emoji: '🌋', text: 'Every real earthquake from the last day.', cmds: [{ type: 'quakes' }, { type: 'card', emoji: '🧩', title: 'Why does the ground shake?', text: 'The outside of the Earth is made of giant puzzle pieces called plates. They move very slowly. When they get stuck and then slip, the ground shakes.' }, { type: 'check', title: 'Earthquake safety', items: ['Drop to the ground', 'Cover your head under a table', 'Hold on until it stops'] }] },
+      { id: 'g-iss', cat: 'Real-data games', e: '🛰️', type: 'iss', name: 'Space Station Tracker', desc: 'See it live. Guess where it flies next.', theme: 'glass', pal: 'night', title: 'Space Station Tracker', emoji: '🛰️', text: 'Astronauts are flying over us right now.', cmds: [{ type: 'iss' }, { type: 'score', label: 'Points' }, { type: 'card', emoji: '🚀', title: 'Fun fact', text: 'The space station goes around the Earth about 16 times a day. The astronauts see 16 sunrises every day!' }] },
+      { id: 'g-flags', cat: 'World games', e: '🏳️', type: 'flags', name: 'Flag Frenzy', desc: 'Name 10 flags before the ring runs out.', theme: 'bright', pal: 'sky', title: 'Flag Frenzy', emoji: '🏳️', text: 'How many flags do you know?', cmds: [{ type: 'flags' }, { type: 'score', label: 'Points' }, { type: 'card', emoji: '💡', title: 'Flag fact', text: 'Nepal has the only flag in the world that is not a rectangle. It looks like two triangles!' }] },
+      { id: 'g-weather', cat: 'Real-world helpers', e: '🌤️', type: 'wxnow', name: 'Weather Now', desc: 'Live weather, the next 12 hours, what to wear.', theme: 'glass', pal: 'sky', title: 'Weather Now', emoji: '🌤️', text: 'What is it like outside?', cmds: [{ type: 'wxnow' }, { type: 'poll', question: 'What is your favourite weather?', options: ['☀️ Sunny', '🌧️ Rainy', '❄️ Snowy', '🌬️ Windy'] }] },
+      { id: 'g-sun', cat: 'Real-world helpers', e: '🌅', type: 'daylight', name: 'Sun Tracker', desc: 'Sunrise, sunset and daylight left, anywhere.', theme: 'glass', pal: 'sunset', title: 'Sun Tracker', emoji: '🌅', text: 'How much daylight is left today?', cmds: [{ type: 'daylight' }, { type: 'card', emoji: '🌍', title: 'Why do days change?', text: 'The Earth is tilted. In summer your half of the world leans toward the sun, so days are long. In winter it leans away, so days are short.' }] },
+      { id: 'g-goals', cat: 'Real-world helpers', e: '🎯', type: 'goals', name: 'Goal Rings', desc: 'Three daily goals. Fill every ring!', theme: 'pulse', pal: 'mint', title: 'My Goals', emoji: '🎯', text: 'Close all three rings today.', cmds: [{ type: 'goals' }, { type: 'score', label: 'Rings closed' }, { type: 'check', title: 'Tomorrow I will…', items: ['', ''] }] },
+      { id: 'g-countdown', cat: 'Real-world helpers', e: '📅', type: 'countdown', name: 'Countdown', desc: 'A big ring counting down to your big day.', theme: 'bright', pal: 'grape', title: 'Countdown', emoji: '📅', text: 'Not long now!', cmds: [{ type: 'countdown', label: 'Field trip!', emoji: '🚌' }, { type: 'check', title: 'Get ready', items: ['Permission slip', 'Packed lunch', 'Water bottle'] }] },
+      { id: 'g-air', cat: 'Real-world helpers', e: '🌬️', type: 'air', name: 'Air Check', desc: 'Is the air clean today? Tips to stay healthy.', theme: 'glass', pal: 'aurora', title: 'Air Check', emoji: '🌬️', text: 'Is the air clean today?', cmds: [{ type: 'air' }, { type: 'check', title: 'Ways to help clean air', items: ['Walk, bike or take the bus', 'Turn off lights you aren’t using', 'Plant a tree or a flower'] }, { type: 'poll', question: 'How do you get to school?', options: ['Walk', 'Bike', 'Bus', 'Car'] }] }
     ]
   };
 })();

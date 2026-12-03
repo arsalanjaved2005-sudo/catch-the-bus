@@ -1,0 +1,220 @@
+/* Looks: Pulse (dark, calm accent), Bright (bold, chunky) and Glass (see-through cards on a sky).
+   Calm and Bouncy are in builder.css. Colour sets for these looks are in builder.js (LOOK_PALS). */
+
+/* ---------- Timer ring (shown in the new looks instead of the thin bar) ---------- */
+.tRing{display:none;flex:none;width:64px;height:64px;transform:rotate(-90deg)}
+.tRing circle{fill:none;stroke-width:5;stroke:rgba(127,127,127,.2)}
+.tRing .on{stroke:var(--bcol,var(--accent));stroke-dasharray:100;stroke-dashoffset:0;stroke-linecap:round;transition:stroke-dashoffset .9s linear}
+.t-pulse .tRing,.t-bright .tRing,.t-glass .tRing{display:block}
+.t-pulse .s-timer .bar,.t-bright .s-timer .bar,.t-glass .s-timer .bar{display:none}
+
+/* ---------- Shared pieces used by the games (rings, tiles, charts) ---------- */
+.gRingBox{position:relative;display:grid;place-items:center;margin:4px auto 8px;width:var(--rs,200px);height:var(--rs,200px)}
+.gRingBox svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.gRingBox circle{fill:none;stroke-linecap:round}
+.gRingBox .trk{stroke:rgba(127,127,127,.18)}
+.gRingBox .val{transition:stroke-dashoffset 1s cubic-bezier(.3,.8,.3,1)}
+.gRingTxt{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1}
+.gRingTxt .e{font-size:28px;margin-bottom:4px}
+.gRingTxt b{font:800 calc(var(--rs,200px) * .28)/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.gRingTxt small{margin-top:6px;font:700 11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--rc,var(--sDim))}
+.gTiles{display:grid;grid-template-columns:repeat(var(--n,3),1fr);gap:8px;margin:0 14px 12px}
+.gTile{padding:10px;border-radius:16px;background:var(--sBg);border:1.5px solid var(--cLine);min-width:0}
+.gTile span{display:block;font:700 10.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--sDim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gTile b{display:block;margin-top:3px;font:800 22px/1.1 "Inter Tight",Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gTile i{display:block;height:5px;margin-top:7px;border-radius:9px;background:rgba(127,127,127,.2);overflow:hidden}
+.gTile i::after{content:"";display:block;height:100%;width:var(--p,0%);background:var(--tc,var(--accent));border-radius:9px}
+.gChart{margin:0 14px 12px;padding:12px;border-radius:16px;background:var(--sBg);border:1.5px solid var(--cLine)}
+.gChart .hd{display:flex;justify-content:space-between;font:700 10.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--sDim)}
+.gBars{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:10px}
+.gBars i{flex:1;min-height:3px;border-radius:4px 4px 2px 2px;background:var(--bc,var(--accent));opacity:.9}
+.gBars i.now{opacity:1;box-shadow:0 0 10px var(--bc,var(--accent))}
+.gBars i.later{opacity:.3}
+.gBarLbl{display:flex;justify-content:space-between;margin-top:5px;font-size:10.5px;color:var(--sDim)}
+.gBadge{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:13px;font:800 16px "Inter Tight",Inter,sans-serif;color:#111}
+.gList{margin:0 14px 12px;border-radius:16px;background:var(--sBg);border:1.5px solid var(--cLine);overflow:hidden}
+.gItem{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-top:1px solid var(--cLine);text-align:left;justify-content:flex-start;font-weight:400;min-height:0;border-radius:0}
+.gItem:first-child{border-top:0}
+.gItem b{display:block;font-size:14.5px}
+.gItem small{display:block;font-size:12px;color:var(--sDim);margin-top:2px}
+
+/* ======================================================================
+   PULSE: dark mode, calm single accent, big numbers
+   ====================================================================== */
+.screen.t-pulse{--sBg:#0b0d12;--card:#141820;--cLine:#232a3a;--sInk:#f2f4f8;--sDim:#8a93a8;--hBg:#0b0d12;--hInk:#fff;--accent:#e8ebf2;--aInk:#0b0d12;--focus:#5ac8fa;font-family:Inter,system-ui,sans-serif;color-scheme:dark}
+.t-pulse .appHead{border-bottom:1px solid var(--cLine)}
+.t-pulse .appHead h1{font:800 22px/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.t-pulse .tabBar{background:var(--hBg);border-top:1px solid var(--cLine)}
+.t-pulse .tab[aria-current=true]{color:var(--accent)}
+.t-pulse .card{background:linear-gradient(180deg,color-mix(in srgb,var(--card) 100%,#fff 3%),var(--card));border:1px solid var(--cLine);border-radius:22px;box-shadow:none}
+.t-pulse .s-hero{background:var(--card);color:var(--sInk);border:1px solid var(--cLine);position:relative;overflow:hidden}
+.t-pulse .s-hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 35%,transparent),transparent);pointer-events:none}
+.t-pulse .s-hero h2{font:800 28px/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.025em}
+.t-pulse .s-hero p{color:var(--sDim)}
+.t-pulse .s-text{color:var(--tc,var(--sInk))}
+.t-pulse .s-card h3,.t-pulse .s-check h3,.t-pulse .s-poll h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.01em}
+.t-pulse .s-tile .lbl,.t-pulse .gHead small{font:700 10.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.t-pulse .s-tile .big{font-size:calc(40px * var(--sz,1));letter-spacing:-.03em;color:var(--bcol,var(--sInk))}
+.t-pulse .ctrls button{background:var(--bcol,var(--accent));color:var(--aInk)}
+.t-pulse .ctrls button.soft{background:rgba(255,255,255,.08);color:var(--sInk)}
+.t-pulse .appBtn,.t-pulse .qNext{background:var(--bcol,var(--accent));color:var(--btxt,var(--aInk));box-shadow:none;border-radius:16px;font-weight:800}
+.t-pulse .qNext.soft{background:transparent;color:var(--sInk);border:1.5px solid var(--cLine)}
+.t-pulse .opts button,.t-pulse .opt,.t-pulse .chipRow button{background:#1a1f2b;border:1.5px solid var(--cLine);color:var(--sInk)}
+.t-pulse .chipRow button.on{background:var(--accent);border-color:var(--accent);color:var(--aInk)}
+.t-pulse .opts button.right{background:#1f9e68;border-color:#3ddc97;color:#fff}
+.t-pulse .opts button.wrong{background:#5a1f26;border-color:#e0452b;color:#fff}
+.t-pulse .s-empty{background:rgba(255,255,255,.03);border-color:#2f3647}
+.t-pulse .fillChips button{background:#1a1f2b;color:var(--sInk)}
+.t-pulse .gResult,.t-pulse .clueList li,.t-pulse .gRow,.t-pulse .tipList li,.t-pulse .gTile,.t-pulse .gChart,.t-pulse .gList,.t-pulse .gStats div,.t-pulse .hcCard{background:#11151d;border-color:var(--cLine)}
+.t-pulse .gGuess input{background:#11151d;border-color:var(--cLine)}
+.t-pulse .gHead{padding-top:14px}
+.t-pulse .gHead span{font-family:"Inter Tight",Inter,sans-serif;font-weight:800;letter-spacing:-.01em}
+.t-pulse .qEnd .big{letter-spacing:-.03em}
+.t-pulse .mapEl .leaflet-control-attribution{background:rgba(0,0,0,.55);color:#aaa}
+.t-pulse .mapEl .leaflet-control-attribution a{color:#ccc}
+.t-pulse .s-image{background:#141820}
+.t-pulse .ci,.t-pulse .row{border-color:var(--cLine)}
+.t-pulse .s-sticker{filter:saturate(.85)}
+
+/* ======================================================================
+   BRIGHT: chunky outlines, bold colour, buttons you want to press
+   ====================================================================== */
+.screen.t-bright{--sBg:#fff7e8;--card:#fff;--cLine:#1c1b19;--sInk:#1c1b19;--sDim:#6b604f;--hBg:#fff;--hInk:#1c1b19;--accent:#ff5d8f;--aInk:#fff;font-family:Inter,system-ui,sans-serif}
+.t-bright .appHead{border-bottom:3px solid var(--cLine)}
+.t-bright .appHead h1{font:900 22px/1.1 "Inter Tight",Inter,sans-serif}
+.t-bright .tabBar{border-top:3px solid var(--cLine)}
+.t-bright .card{border:3px solid var(--cLine);border-radius:24px;box-shadow:0 5px 0 var(--cLine)}
+.t-bright .s-hero{background:var(--accent);color:#fff}
+.t-bright .s-hero h2{font:900 30px/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.t-bright .s-tile .big{font-weight:900}
+.t-bright .appBtn,.t-bright .qNext{border:3px solid var(--cLine);border-radius:18px;box-shadow:0 5px 0 var(--cLine);font-weight:900;color:var(--btxt,#fff);background:var(--bcol,#58cc02)}
+.t-bright .qNext{background:#58cc02}
+.t-bright .qNext.soft{background:var(--card);color:var(--sInk)}
+.t-bright .appBtn:active,.t-bright .qNext:active,.t-bright .opts button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--cLine)}
+.t-bright .ctrls button{border:2.5px solid var(--cLine);box-shadow:0 3px 0 var(--cLine)}
+.t-bright .ctrls button.soft{background:var(--card)}
+.t-bright .opts button,.t-bright .chipRow button,.t-bright .opt{border:2.5px solid var(--cLine);box-shadow:0 4px 0 var(--cLine);background:var(--card);border-radius:16px}
+.t-bright .opts button.right{background:#58cc02;color:#fff}
+.t-bright .opts button.wrong{background:#ff4b4b;color:#fff}
+.t-bright .chipRow button.on{background:var(--accent);color:#fff;border-color:var(--cLine)}
+.t-bright .gResult,.t-bright .clueList li,.t-bright .gRow,.t-bright .tipList li,.t-bright .gTile,.t-bright .gChart,.t-bright .gList,.t-bright .gStats div,.t-bright .hcCard{border:2.5px solid var(--cLine);background:var(--card)}
+.t-bright .gItem{border-top:2px solid var(--cLine)}
+.t-bright .gBadge{border:2.5px solid var(--cLine)}
+.t-bright .gHead span{font-weight:900}
+.t-bright .s-empty{border:3px dashed var(--cLine);border-radius:24px}
+.t-bright .fillChips button{border:2px solid var(--cLine)}
+
+/* ======================================================================
+   GLASS: see-through cards over a colourful sky
+   ====================================================================== */
+.screen.t-glass{--sBg:transparent;--card:rgba(255,255,255,.18);--cLine:rgba(255,255,255,.35);--sInk:#fff;--sDim:rgba(255,255,255,.82);--hBg:transparent;--hInk:#fff;--accent:#5b3fd6;--aInk:#fff;--gbg:linear-gradient(170deg,#7ec8ff 0%,#a78bfa 55%,#f9a8d4 100%);background:var(--gbg);font-family:Inter,system-ui,sans-serif}
+.t-glass .appHead{border-bottom:0;background:rgba(255,255,255,.08);backdrop-filter:blur(10px)}
+.t-glass .appHead h1{font:800 22px/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.t-glass .tabBar{background:rgba(255,255,255,.14);border-top:1px solid var(--cLine);backdrop-filter:blur(14px)}
+.t-glass .tab{color:rgba(255,255,255,.7)}
+.t-glass .tab[aria-current=true]{color:#fff}
+.t-glass .card{background:var(--card);border:1px solid var(--cLine);border-radius:26px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 8px 30px rgba(20,10,60,.12)}
+.t-glass .s-hero{background:rgba(255,255,255,.22);color:#fff}
+.t-glass .s-hero h2{font:800 30px/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.025em}
+.t-glass .s-tile .big{color:var(--bcol,#fff)}
+.t-glass .appBtn,.t-glass .qNext{background:#fff;color:var(--bcol,var(--accent));box-shadow:0 6px 20px rgba(20,10,60,.18);border-radius:18px;font-weight:800}
+.t-glass .qNext.soft{background:rgba(255,255,255,.18);color:#fff;border:1px solid var(--cLine)}
+.t-glass .ctrls button{background:#fff;color:var(--accent)}
+.t-glass .ctrls button.soft{background:rgba(255,255,255,.2);color:#fff}
+.t-glass .opts button,.t-glass .chipRow button,.t-glass .opt{background:rgba(255,255,255,.18);border:1px solid var(--cLine);color:#fff}
+.t-glass .chipRow button.on{background:#fff;color:var(--accent)}
+.t-glass .opts button.right{background:#3ddc97;color:#0b2a1c;border-color:#3ddc97}
+.t-glass .opts button.wrong{background:#ff6b6b;color:#fff;border-color:#ff6b6b}
+.t-glass .gResult,.t-glass .clueList li,.t-glass .gRow,.t-glass .tipList li,.t-glass .gTile,.t-glass .gChart,.t-glass .gList,.t-glass .gStats div,.t-glass .hcCard{background:rgba(255,255,255,.14);border:1px solid var(--cLine)}
+.t-glass .gGuess input{background:rgba(255,255,255,.2);border-color:var(--cLine);color:#fff}
+.t-glass .gGuess input::placeholder{color:rgba(255,255,255,.75)}
+.t-glass .s-empty{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.6);color:#fff}
+.t-glass .s-empty p b{color:#fff}
+.t-glass .fillChips button{background:rgba(255,255,255,.2);border-color:var(--cLine);color:#fff}
+.t-glass .s-card.tinted{backdrop-filter:none}
+.t-glass .why summary{color:#fff}
+.t-glass .ci .box{border-color:#fff}
+.t-glass .ci.on .box{background:#fff;color:var(--accent)}
+.t-glass .gRingBox .trk{stroke:rgba(255,255,255,.25)}
+
+/* new look styles in the template gallery minis */
+.mini.lk-glass{background:var(--mb)!important}
+.mini.lk-glass i{border:1px solid rgba(255,255,255,.4)!important}
+.mini.lk-pulse i{border:1px solid #232a3a!important}
+.mini.lk-bright{border-width:3px}
+.mini.lk-bright i{border:2px solid #1c1b19!important;box-shadow:0 2px 0 #1c1b19}
+.mini.lk-bright .mh,.mini.lk-pulse .mh{border-bottom:2px solid var(--ma)}
+
+/* ---------- Game pieces added with the new looks (work in every look) ---------- */
+.hcStreak{display:flex;align-items:center;gap:12px;margin:0 14px 12px;padding:8px 12px;border-radius:18px;background:var(--sBg);border:1.5px solid var(--cLine)}
+.hcStreak .gRingBox{margin:0}
+.hcStreak .gRingTxt b{font-size:20px}
+.lbl2{display:block;font:700 10.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--sDim)}
+.hcStreak b{font-size:15px}
+.hcStack{display:flex;flex-direction:column;margin:0 14px 12px}
+.hcBig{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:150px;padding:16px 18px;border-radius:24px;color:#fff;overflow:hidden;background:linear-gradient(150deg,#2b2f45,#191c2b)}
+.hcBig.hide{background:repeating-linear-gradient(135deg,rgba(127,127,127,.12) 0 10px,rgba(127,127,127,.06) 10px 20px);color:var(--sInk);border:2px dashed var(--cLine)}
+.hcBig .fl{position:absolute;top:12px;right:14px;font-size:30px}
+.hcBig .w{font:600 13px Inter,sans-serif;opacity:.9}
+.hcBig .t{font:800 72px/.9 "Inter Tight",Inter,sans-serif;letter-spacing:-.04em}
+.hcBig.hide .t{opacity:.45}
+.hcBig .n{font:800 20px Inter,sans-serif;margin-top:4px}
+.hcBig .c{position:absolute;right:16px;bottom:16px;font:700 13px Inter,sans-serif;opacity:.85}
+.vs2{align-self:center;z-index:2;margin:-18px 0;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--sBg);border:3px solid var(--cLine);font:900 13px Inter,sans-serif;color:var(--sInk)}
+.t-glass .vs2{background:rgba(255,255,255,.3);backdrop-filter:blur(8px)}
+.opts.hcBtns button{min-height:58px;font-size:18px;color:#fff;border:0}
+.opts.hcBtns .hot{background:linear-gradient(135deg,#ff8a3d,#ff3d6e)}
+.opts.hcBtns .cold{background:linear-gradient(135deg,#5ac8fa,#4361ee)}
+.t-bright .opts.hcBtns button{border:2.5px solid var(--cLine)}
+.wxBig{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 12px;margin:0 14px 12px}
+.wxBig .e{grid-row:span 2;font-size:58px;line-height:1}
+.wxBig .t{font:800 76px/.9 "Inter Tight",Inter,sans-serif;letter-spacing:-.04em;color:var(--tc)}
+.t-glass .wxBig .t{color:#fff}
+.wxBig .d{grid-column:2;font-size:13.5px;color:var(--sDim);line-height:1.4}
+.wxBig .d b{display:block;font-size:16px;color:var(--sInk)}
+.gRings{position:relative;width:200px;height:200px;margin:4px auto 14px}
+.gRingLayer{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.gRingLayer .gRingBox{margin:0}
+.gRingMid{position:absolute;inset:0;display:grid;place-items:center;font:800 22px "Inter Tight",Inter,sans-serif}
+.gPlus{flex:none;min-height:38px;min-width:56px;padding:0 12px;border-radius:99px;background:var(--accent);color:var(--aInk,#fff);font-weight:800}
+.t-bright .gPlus{border:2.5px solid var(--cLine);box-shadow:0 3px 0 var(--cLine)}
+.t-glass .gPlus{background:#fff;color:var(--accent)}
+.gItem .gl{outline:none}
+.cdLbl{outline:none;min-width:40px}
+.cdEdit{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 14px 12px}
+.cdEdit label{display:flex;flex-direction:column;gap:4px;font:700 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--sDim)}
+.cdEdit input{min-height:42px;border-radius:12px;border:1.5px solid var(--cLine);background:var(--card);color:var(--sInk);padding:0 10px;font:500 15px Inter,sans-serif}
+.flagStage{position:relative;display:grid;place-items:center;min-height:170px;margin:0 14px 10px;border-radius:20px;background:var(--sBg);border:1.5px solid var(--cLine)}
+.flagTimer{position:absolute;top:8px;right:8px}
+.flagTimer .gRingBox{margin:0}
+.flagTimer .gRingTxt b{font-size:20px}
+.flagImg{display:inline-block;height:auto;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.25);vertical-align:middle}
+.flagEmoji{display:none;font-size:1.3em}
+.flagStage .flagEmoji{font-size:110px;line-height:1}
+.clueList .flagImg,.gRows .flagImg{border-radius:4px}
+.qDot{filter:drop-shadow(0 0 5px rgba(255,255,255,.35))}
+.gTiles.iss b{font-size:19px}
+.gTile b em{font-style:normal}
+.gTile b small{font-size:11px;font-weight:700;margin-left:2px;opacity:.7}
+.gTile b{font-size:20px;letter-spacing:-.02em}
+.gTiles.iss .v3{white-space:normal;line-height:1.15}
+.t-glass .gRingTxt small{color:#fff!important}
+.s-timer[data-w="1"] .tRing,.s-timer[data-w="2"] .tRing{width:46px;height:46px}
+/* Phone-first sizes: maps stay compact, ⤢ makes them bigger */
+.gMap{height:180px;transition:height .25s}
+.gMap.tall{height:210px}
+.gMap.big{height:420px}
+.gExpand{position:absolute;right:8px;top:8px;z-index:560;width:34px;height:34px;min-height:34px;padding:0;border-radius:10px;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1}
+.gTip{font-size:12px;padding:5px 8px}
+.hcBig{min-height:112px;padding:12px 14px}
+.hcBig .t{font-size:56px}
+.hcBig .n{font-size:17px}
+.wxBig .t{font-size:58px}
+.wxBig .e{font-size:46px}
+.gRings{width:168px;height:168px}
+.flagStage{min-height:130px}
+.flagStage .flagEmoji{font-size:90px}
+.gTiles{gap:6px}
+.gTile{padding:8px}
+.gBars{height:54px}
+.s-quiz .qMap{height:180px}
