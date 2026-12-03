@@ -24,7 +24,7 @@ jobs:
         run: node --test test/*.test.mjs
       - name: Real news feeds
         working-directory: worker
-        run: node test/probe.mjs; node test/live-feeds.mjs
+        run: node test/live-feeds.mjs
 
   buses:
     runs-on: ubuntu-latest

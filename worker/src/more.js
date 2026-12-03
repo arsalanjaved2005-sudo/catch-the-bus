@@ -52,6 +52,25 @@ export async function getFeed(raw) {
   return ok({ name: title(text), items });
 }
 
+// ---------- News on any topic (a team, a country, a hobby): Bing News search, Google News as backup ----------
+export async function getTopic(q) {
+  q = String(q || '').replace(/[^\p{L}\p{N} '&.+-]/gu, ' ').trim().slice(0, 80);
+  if (!q) return bad('bad_topic');
+  const e = encodeURIComponent(q);
+  for (const url of [`https://www.bing.com/news/search?q=${e}&format=rss`, `https://news.google.com/rss/search?q=${e}&hl=en-US&gl=US&ceid=US:en`]) {
+    try {
+      const r = await get(url, 900); if (!r.ok) continue;
+      const items = parseNews((await r.text()).slice(0, 1500000), 10).map(it => {
+        // Bing wraps each link in its own click counter: keep the real article link
+        try { const u = new URL(it.link); const real = u.hostname.endsWith('bing.com') && u.searchParams.get('url'); if (real && /^https?:/.test(real)) it.link = real; } catch {}
+        return it;
+      });
+      if (items.length) return ok({ name: q, items });
+    } catch {}
+  }
+  return bad('no_feed', 404);
+}
+
 // ---------- Sports scores (ESPN's public scoreboard; it has no official promise to stay the same) ----------
 export const SPORTS = {
   huskiesfb: { name: 'Huskies football', path: 'football/college-football', team: '264' },
@@ -69,8 +88,57 @@ export const SPORTS = {
   nhl: { name: 'NHL', path: 'hockey/nhl' },
   mls: { name: 'MLS', path: 'soccer/usa.1' },
   epl: { name: 'Premier League', path: 'soccer/eng.1' },
-  cfb: { name: 'College football (top 25)', path: 'football/college-football' }
+  cfb: { name: 'College football (top 25)', path: 'football/college-football' },
+  cbb: { name: 'College basketball', path: 'basketball/mens-college-basketball' },
+  laliga: { name: 'La Liga', path: 'soccer/esp.1' },
+  bundesliga: { name: 'Bundesliga', path: 'soccer/ger.1' },
+  seriea: { name: 'Serie A', path: 'soccer/ita.1' },
+  ligue1: { name: 'Ligue 1', path: 'soccer/fra.1' },
+  ucl: { name: 'Champions League', path: 'soccer/uefa.champions' },
+  worldcup: { name: 'World Cup', path: 'soccer/fifa.world' },
+  ufc: { name: 'UFC', path: 'mma/ufc' },
+  barcelona: { name: 'Barcelona', path: 'soccer/esp.1', team: '83' },
+  realmadrid: { name: 'Real Madrid', path: 'soccer/esp.1', team: '86' },
+  atletico: { name: 'Atlético Madrid', path: 'soccer/esp.1', team: '1068' },
+  arsenal: { name: 'Arsenal', path: 'soccer/eng.1', team: '359' },
+  mancity: { name: 'Man City', path: 'soccer/eng.1', team: '382' },
+  liverpool: { name: 'Liverpool', path: 'soccer/eng.1', team: '364' },
+  manutd: { name: 'Man United', path: 'soccer/eng.1', team: '360' },
+  chelsea: { name: 'Chelsea', path: 'soccer/eng.1', team: '363' },
+  bayern: { name: 'Bayern Munich', path: 'soccer/ger.1', team: '132' },
+  psg: { name: 'PSG', path: 'soccer/fra.1', team: '160' },
+  intermiami: { name: 'Inter Miami', path: 'soccer/usa.1', team: '20232' },
+  lakers: { name: 'Lakers', path: 'basketball/nba', team: 'lal' },
+  warriors: { name: 'Warriors', path: 'basketball/nba', team: 'gs' },
+  celtics: { name: 'Celtics', path: 'basketball/nba', team: 'bos' },
+  chiefs: { name: 'Chiefs', path: 'football/nfl', team: 'kc' },
+  // Cricket comes from ESPN's live cricket list (today's matches everywhere); a country picks its own games
+  cricket: { name: 'Cricket today', cricket: '' },
+  cricketpak: { name: 'Pakistan cricket', cricket: 'Pakistan', home: /Quaid-e-Azam|Pakistan Super League|National T20/i },
+  cricketind: { name: 'India cricket', cricket: 'India', home: /Ranji|Indian Premier League|Syed Mushtaq/i },
+  cricketeng: { name: 'England cricket', cricket: 'England', home: /County Championship|Blast|The Hundred/i },
+  cricketaus: { name: 'Australia cricket', cricket: 'Australia', home: /Sheffield Shield|Big Bash/i },
+  cricketnz: { name: 'New Zealand cricket', cricket: 'New Zealand', home: /Plunket|Super Smash/i },
+  cricketsa: { name: 'South Africa cricket', cricket: 'South Africa', home: /CSA|SA20/i },
+  cricketwi: { name: 'West Indies cricket', cricket: 'West Indies', home: /CPL|Caribbean/i },
+  cricketsl: { name: 'Sri Lanka cricket', cricket: 'Sri Lanka', home: /Major League|Lanka Premier/i },
+  cricketban: { name: 'Bangladesh cricket', cricket: 'Bangladesh', home: /Bangladesh Premier|National Cricket League/i }
 };
+async function getCricket(s) {
+  const r = await get('https://site.web.api.espn.com/apis/v2/scoreboard/header?sport=cricket&lang=en&region=us', 60);
+  if (!r.ok) return bad('scores_down', 502);
+  const d = await r.json(), c = s.cricket, mineName = n => !!c && new RegExp('^' + c + '(\\b|$)', 'i').test(n || '');
+  let games = [];
+  for (const sp of d.sports || []) for (const lg of sp.leagues || []) for (const e of lg.events || []) {
+    const teams = (e.competitors || []).map(t => ({ name: t.displayName || t.name || '', abbr: t.abbreviation || '', logo: t.logo || '', score: String(t.score || ''), home: t.homeAway === 'home', win: !!t.winner, mine: mineName(t.displayName) }));
+    const g = { when: e.date, state: e.status || '', detail: String(e.summary || e.note || '').slice(0, 60), league: lg.name || '', teams, intl: teams.some(t => t.mine), local: !!(s.home && s.home.test(lg.name || '')) };
+    games.push(g);
+  }
+  // The country's own team first; when it isn't playing, its home leagues
+  if (c) { const intl = games.filter(g => g.intl); games = intl.length ? intl : games.filter(g => g.local); }
+  const by = st => games.filter(g => g.state === st).slice(0, 4);
+  return ok({ name: s.name, record: '', live: by('in'), next: by('pre'), past: by('post') });
+}
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
 function game(ev, teamId) {
   const c = (ev.competitions || [])[0] || {}, st = (c.status || ev.status || {}).type || {};
@@ -80,6 +148,7 @@ function game(ev, teamId) {
 }
 export async function getSports(key) {
   const s = SPORTS[key]; if (!s) return bad('bad_team');
+  if ('cricket' in s) return getCricket(s);
   if (s.team) {
     const r = await get(`${ESPN}${s.path}/teams/${s.team}/schedule`, 120);
     if (!r.ok) return bad('scores_down', 502);

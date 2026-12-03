@@ -104,45 +104,70 @@
       const { t, head, body } = shell(el, '<span class="msIc">📰</span>');
       const ic = el.querySelector('.msIc');
       let dead = false, cur = null, err = '';
-      const url = () => (findSec(x.id) || x).url || '';
-      const setUrl = v => { const y = findSec(x.id); if (y) { checkpoint(); y.url = v; save(); } else x.url = v; };
+      const xx = () => findSec(x.id) || x;
+      const url = () => xx().url || '';
+      // A topic to follow (like "La Liga"). Boxes made before topics existed fall back to their title.
+      const topic = () => String(xx().q || '').trim();
+      const setIt = (k, v) => { const y = findSec(x.id); if (y) { checkpoint(); y[k] = v; save(); } else x[k] = v; };
+      const isLink = v => /^https?:\/\/|^[\w-]+(\.[\w-]+)+(\/|$)/i.test(v) && !/\s/.test(v);
       const setup = () => {
         head.textContent = '';
-        body.innerHTML = `<p class="gAsk">Paste a link to a YouTube channel, a subreddit, a blog, a podcast or a news site.</p>
-          <form class="gGuess pdLink" autocomplete="off"><input inputmode="url" placeholder="youtube.com/@NASA" aria-label="Link"><button type="submit">Show it</button></form>
-          ${err ? `<p class="gAsk pdErr">${E(err)}</p>` : ''}<div class="chipRow">${FEEDS.map(([l, u]) => `<button type="button" data-u="${E(u)}">${E(l)}</button>`).join('')}</div>`;
+        body.innerHTML = `<p class="gAsk msAsk">Type a topic, like <b>La Liga</b>, or paste a YouTube, blog or podcast link.</p>
+          <form class="gGuess pdLink msLink" autocomplete="off"><input placeholder="La Liga or youtube.com/@NASA" aria-label="Topic or link"><button type="submit">Show</button></form>
+          ${err ? `<p class="msErr">${E(err)}</p>` : ''}<div class="chipRow">${FEEDS.map(([l, u]) => `<button type="button" data-u="${E(u)}">${E(l)}</button>`).join('')}</div>`;
         keepIn(body);
-        body.querySelector('form').onsubmit = e => { e.preventDefault(); stop(e); const v = body.querySelector('input').value.trim(); if (v) { setUrl(v); load(); } };
-        on(body, '[data-u]', b => { setUrl(b.dataset.u); load(); });
+        body.querySelector('form').onsubmit = e => { e.preventDefault(); stop(e); const v = body.querySelector('input').value.trim(); if (!v) return; err = ''; if (isLink(v)) { setIt('url', v); } else { setIt('url', ''); setIt('q', v); if (!xx().title) setIt('title', v); } load(); };
+        on(body, '[data-u]', b => { err = ''; setIt('url', b.dataset.u); load(); });
       };
+      const show = (d, label) => {
+        head.textContent = label;
+        if (!xx().title) t.textContent = d.name || label;
+        const it = d.items.slice(0, 4);
+        body.innerHTML = `<div class="gList">${it.map((n, i) => `<a class="gItem pdNews1${i ? '' : ' pdTop'}" href="${E(n.link)}" target="_blank" rel="noopener"><span class="pdTx"><b>${E(n.title)}</b><small>${n.when ? ago(Date.parse(n.when)) : ''}${n.when && site(n.link) && !/bing|google/.test(site(n.link)) && label === 'News' ? ' · ' + E(site(n.link)) : ''}</small></span><span class="pdGo">›</span></a>`).join('')}</div>${scr.mode === 'edit' ? '<div class="chipRow"><button type="button" class="msChange">Change</button></div>' : ''}`;
+        body.querySelectorAll('a').forEach(a => a.addEventListener('click', stop));
+        on(body, '.msChange', () => { setIt('url', ''); setIt('q', ''); err = ''; setup(); });
+        if (it[0]) PD.extra[x.id] = `Newest from ${d.name || label}: ${it[0].title}`;
+        markDid('stat');
+      };
+      const fail = msg => {
+        err = msg;
+        if (scr.mode === 'edit') { setup(); return; }
+        body.innerHTML = `<p class="msErr">${E(msg)}</p>`;
+      };
+      const byTopic = q => cached('ms-topic-' + q.toLowerCase(), 15 * MIN, () => feed({ kind: 'topic', q }));
       const load = () => {
-        const u = url(); cur = u; if (!u) return setup();
-        ic.textContent = icon(u);
+        const u = url(), q = topic() || String(xx().title || '').trim(); cur = u + '|' + q;
+        if (!u && !q) return setup();
+        const key = cur;
+        ic.textContent = u ? icon(u) : '📰';
         body.innerHTML = '<p class="gAsk">Loading the newest posts…</p>';
-        cached('ms-feed-' + u, 15 * MIN, () => feed({ kind: 'rss', link: u })).then(d => {
-          if (dead || cur !== u) return;
-          head.textContent = site(u);
-          if (!(findSec(x.id) || x).title) t.textContent = d.name || site(u);
-          const it = d.items.slice(0, 4);
-          body.innerHTML = `<div class="gList">${it.map((n, i) => `<a class="gItem pdNews1${i ? '' : ' pdTop'}" href="${E(n.link)}" target="_blank" rel="noopener"><span class="pdTx"><b>${E(n.title)}</b><small>${n.when ? ago(Date.parse(n.when)) : ''}</small></span><span class="pdGo">›</span></a>`).join('')}</div>${scr.mode === 'edit' ? '<div class="chipRow"><button type="button" class="msChange">Change link</button></div>' : ''}`;
-          body.querySelectorAll('a').forEach(a => a.addEventListener('click', stop));
-          on(body, '.msChange', () => { setUrl(''); err = ''; setup(); });
-          if (it[0]) PD.extra[x.id] = `Newest from ${d.name || site(u)}: ${it[0].title}`;
-          markDid('stat');
-        }).catch(er => { if (dead) return; err = er.code === 'no_feed' ? 'I couldn’t find updates on that page. Try the channel or blog’s main page. (Reddit sometimes blocks this.)' : er.code === 'bad_link' ? 'That doesn’t look like a web link.' : oops(er); if (scr.mode === 'edit') { setUrl(''); setup(); } else body.innerHTML = `<p class="gAsk">${E(err)}</p>`; });
+        const viaTopic = () => byTopic(q).then(d => { if (!dead && cur === key) show(d, 'News'); });
+        (u ? cached('ms-feed-' + u, 15 * MIN, () => feed({ kind: 'rss', link: u })).then(d => { if (!dead && cur === key) show(d, site(u)); }) : viaTopic())
+          .catch(er => {
+            if (dead || cur !== key) return;
+            // The link didn't work: follow the topic instead, if there is one
+            if (u && q) return viaTopic().catch(() => fail('No updates found. Try another topic or link.'));
+            fail(er.code === 'no_feed' ? (u ? 'No updates at that link. Try a topic instead.' : 'No news on that topic yet.') : er.code === 'bad_link' ? 'That isn’t a web link.' : oops(er));
+          });
       };
       load();
       const off = every(load, 15 * MIN);
-      return { update(xx) { t.textContent = xx.title || (cur ? site(cur) : 'Updates'); if ((xx.url || '') !== cur) load(); }, destroy() { dead = true; off(); delete PD.extra[x.id]; } };
+      return { update(xx2) { t.textContent = xx2.title || 'Updates'; if ((xx2.url || '') + '|' + (String(xx2.q || '').trim() || String(xx2.title || '').trim()) !== cur) load(); }, destroy() { dead = true; off(); delete PD.extra[x.id]; } };
     }
-  }, { name: 'Updates', e: '📺', d: 'YouTube, Reddit, blogs, podcasts', minCols: 2, fields: [['title', 'Title'], ['url', 'Link (YouTube, Reddit, blog, podcast)']] }, { title: '', url: '' }, 4);
+  }, { name: 'Updates', e: '📺', d: 'News on any topic, or YouTube, blogs, podcasts', minCols: 2, fields: [['title', 'Title'], ['q', 'Topic (like La Liga)'], ['url', 'Or a link (YouTube, blog, podcast)']] }, { title: '', q: '', url: '' }, 4);
 
   // ======================================================================
   // Sports scores
   // ======================================================================
-  const TEAMS = [['huskiesfb', '🏈 Huskies football'], ['huskiesbb', '🏀 Huskies basketball'], ['huskieswbb', '🏀 Huskies women'], ['seahawks', '🏈 Seahawks'], ['mariners', '⚾ Mariners'], ['kraken', '🏒 Kraken'], ['storm', '🏀 Storm'], ['sounders', '⚽ Sounders'],
-    ['nfl', '🏈 NFL today'], ['nba', '🏀 NBA today'], ['wnba', '🏀 WNBA today'], ['mlb', '⚾ MLB today'], ['nhl', '🏒 NHL today'], ['mls', '⚽ MLS today'], ['epl', '⚽ Premier League'], ['cfb', '🏈 College top 25']];
-  const teamRow = g => `<div class="msGame${g.state === 'in' ? ' live' : ''}">${g.teams.map(tm => `<div class="msTeam${tm.win ? ' win' : ''}${tm.mine ? ' mine' : ''}">${tm.logo ? `<img alt="" src="${E(tm.logo)}">` : '<i></i>'}<span>${E(tm.name)}</span><b>${E(tm.score)}</b></div>`).join('')}<small>${g.state === 'in' ? '🔴 ' + E(g.detail) : g.state === 'pre' ? new Date(g.when).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + hm(new Date(g.when)) : E(g.detail || 'Final')}</small></div>`;
+  const TEAMGROUPS = [
+    ['Seattle', [['huskiesfb', '🏈 Huskies football'], ['huskiesbb', '🏀 Huskies basketball'], ['huskieswbb', '🏀 Huskies women'], ['seahawks', '🏈 Seahawks'], ['mariners', '⚾ Mariners'], ['kraken', '🏒 Kraken'], ['storm', '🏀 Storm'], ['sounders', '⚽ Sounders']]],
+    ['Cricket', [['cricketpak', '🏏 Pakistan'], ['cricketind', '🏏 India'], ['cricketeng', '🏏 England'], ['cricketaus', '🏏 Australia'], ['cricketnz', '🏏 New Zealand'], ['cricketsa', '🏏 South Africa'], ['cricketwi', '🏏 West Indies'], ['cricketsl', '🏏 Sri Lanka'], ['cricketban', '🏏 Bangladesh'], ['cricket', '🏏 All cricket today']]],
+    ['Football (soccer)', [['epl', '⚽ Premier League'], ['laliga', '⚽ La Liga'], ['bundesliga', '⚽ Bundesliga'], ['seriea', '⚽ Serie A'], ['ligue1', '⚽ Ligue 1'], ['ucl', '⚽ Champions League'], ['mls', '⚽ MLS'], ['worldcup', '⚽ World Cup']]],
+    ['Clubs', [['barcelona', '⚽ Barcelona'], ['realmadrid', '⚽ Real Madrid'], ['atletico', '⚽ Atlético Madrid'], ['arsenal', '⚽ Arsenal'], ['mancity', '⚽ Man City'], ['liverpool', '⚽ Liverpool'], ['manutd', '⚽ Man United'], ['chelsea', '⚽ Chelsea'], ['bayern', '⚽ Bayern Munich'], ['psg', '⚽ PSG'], ['intermiami', '⚽ Inter Miami'], ['lakers', '🏀 Lakers'], ['warriors', '🏀 Warriors'], ['celtics', '🏀 Celtics'], ['chiefs', '🏈 Chiefs']]],
+    ['US leagues', [['nfl', '🏈 NFL today'], ['nba', '🏀 NBA today'], ['wnba', '🏀 WNBA today'], ['mlb', '⚾ MLB today'], ['nhl', '🏒 NHL today'], ['cfb', '🏈 College football'], ['cbb', '🏀 College basketball'], ['ufc', '🥊 UFC']]]
+  ];
+  const TEAMS = TEAMGROUPS.flatMap(g => g[1]);
+  const teamRow = g => `<div class="msGame${g.state === 'in' ? ' live' : ''}">${g.teams.map(tm => `<div class="msTeam${tm.win ? ' win' : ''}${tm.mine ? ' mine' : ''}">${tm.logo ? `<img alt="" src="${E(tm.logo)}">` : '<i></i>'}<span>${E(tm.name)}</span><b${tm.score.length > 5 ? ' class="long"' : ''}>${E(tm.score)}</b></div>`).join('')}<small>${g.league ? E(g.league) + ' · ' : ''}${g.state === 'in' ? '🔴 ' + E(g.detail) : g.state === 'pre' ? new Date(g.when).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + hm(new Date(g.when)) : E(g.detail || 'Final')}</small></div>`;
   add('sports', {
     mount(el, x, scr) {
       const { t, head, body } = shell(el, '🏟️');
@@ -150,9 +175,10 @@
       const pick = () => (live(scr) && store.get('ms-team-' + x.id)) || (findSec(x.id) || x).team || 'huskiesfb';
       const load = () => {
         const k = pick(); team = k;
-        body.innerHTML = `<div class="chipRow pdTopics msTeams">${TEAMS.map(([v, l]) => `<button type="button" data-t="${v}" class="${v === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="msScores"><p class="gAsk">Loading scores…</p></div>`;
-        const sel = body.querySelector('.msTeams .on'); if (sel) { const row = sel.parentElement; requestAnimationFrame(() => { row.scrollLeft = Math.max(0, sel.offsetLeft - row.offsetLeft - 8); }); }
-        on(body, '.msTeams button', b => { if (scr.mode === 'edit') { const y = findSec(x.id); if (y) { checkpoint(); y.team = b.dataset.t; save(); } } else store.set('ms-team-' + x.id, b.dataset.t); load(); });
+        body.innerHTML = `<label class="msTeams"><span>Team or league</span><select aria-label="Team or league">${TEAMGROUPS.map(([g, l]) => `<optgroup label="${E(g)}">${l.map(([v, n]) => `<option value="${v}"${v === k ? ' selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')}</select></label><div class="msScores"><p class="gAsk">Loading scores…</p></div>`;
+        const sel = body.querySelector('.msTeams select');
+        ['pointerdown', 'mousedown', 'click', 'touchstart'].forEach(ev => sel.addEventListener(ev, e => e.stopPropagation()));
+        sel.onchange = () => { const v = sel.value; if (scr.mode === 'edit') { const y = findSec(x.id); if (y) { checkpoint(); y.team = v; save(); } } else store.set('ms-team-' + x.id, v); load(); };
         const box = body.querySelector('.msScores');
         cached('ms-sp-' + k, 60 * 1000, () => feed({ kind: 'sports', team: k })).then(d => {
           if (dead || team !== k) return;
@@ -162,7 +188,7 @@
           if (d.live.length) parts.push(`<p class="msDay">Live now</p>${d.live.slice(0, 2).map(teamRow).join('')}`);
           if (d.next.length) parts.push(`<p class="msDay">Next</p>${d.next.slice(0, d.live.length ? 1 : 2).map(teamRow).join('')}`);
           if (d.past.length) parts.push(`<p class="msDay">Last</p>${d.past.slice(0, 2).map(teamRow).join('')}`);
-          box.innerHTML = parts.join('') || '<p class="gAsk">No games right now.</p>';
+          box.innerHTML = parts.join('') || `<p class="gAsk">${/^cricket/.test(k) ? 'No matches today. Scores show up here on match days.' : 'No games right now.'}</p>`;
           const g = d.live[0] || d.next[0];
           if (g) PD.extra[x.id] = `${d.name}: ${g.state === 'in' ? 'playing now' : 'next game ' + new Date(g.when).toLocaleDateString([], { weekday: 'long' }) + ' ' + hm(new Date(g.when))} (${g.teams.map(tm => tm.name).join(' vs ')})`;
           markDid('stat');
@@ -172,7 +198,7 @@
       const off = every(() => { if (team) load(); }, 2 * MIN);
       return { update(xx) { if ((xx.team || 'huskiesfb') !== team && !(live(scr) && store.get('ms-team-' + x.id))) load(); }, destroy() { dead = true; off(); delete PD.extra[x.id]; } };
     }
-  }, { name: 'Sports scores', e: '🏟️', d: 'Huskies, Seahawks, NBA and more', minCols: 2, fields: [['title', 'Title'], ['team', 'Team', 'seg', TEAMS.slice(0, 8).map(([v, l]) => [v, l.replace(/^\S+\s/, '')])]] }, { team: 'huskiesfb' }, 4);
+  }, { name: 'Sports scores', e: '🏟️', d: 'Cricket, football, NBA, Seattle teams and more', minCols: 2, fields: [['title', 'Title'], ['team', 'Team or league', 'pick', TEAMGROUPS]] }, { team: 'huskiesfb' }, 4);
 
   // ======================================================================
   // Stocks and crypto, with a graph you can scrub with your finger
