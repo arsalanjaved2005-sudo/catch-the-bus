@@ -78,7 +78,8 @@ const Swipe = {
   order() { return state.screens.filter(s => !s.own); },
   attach(scr) {
     let sx = 0, sy = 0, t0 = 0, ok = false;
-    const start = (x, y, target) => { ok = !target.closest(NOSWIPE); sx = x; sy = y; t0 = Date.now(); };
+    // in the editor, swipe on the page itself (not on a box, which you drag and edit)
+    const start = (x, y, target) => { ok = !target.closest(NOSWIPE) && !(scr.mode === 'edit' && target.closest('.sec, .secTools, h1')); sx = x; sy = y; t0 = Date.now(); };
     const end = (x, y) => {
       if (!ok) return; ok = false;
       const dx = x - sx, dy = y - sy;
@@ -94,12 +95,45 @@ const Swipe = {
   step(scr, d) {
     const s = scrById(scr.id); if (!s || s.own || scr._full) return;
     const list = this.order(), k = list.findIndex(q => q.id === s.id), n = list[k + d];
-    if (!n) { scr.body.classList.remove('bump'); void scr.body.offsetWidth; scr.body.classList.add('bump'); return; }
+    if (!n) { if (list.length < 2) Tips.show(scr, 'pages1', 'Add a second page to swipe to it. Tap “+ Page”.', 1); scr.body.classList.remove('bump'); void scr.body.offsetWidth; scr.body.classList.add('bump'); return; }
     scr._dir = d; scr.go(n.id, true);
   },
   slide(scr, d) { if (!d) return; const b = scr.body; b.classList.remove('inL', 'inR'); void b.offsetWidth; b.classList.add(d > 0 ? 'inR' : 'inL'); }
 };
-Swipe.attach(previewer);
+Swipe.attach(previewer); Swipe.attach(editor);
+
+// ---------- Page dots and first-time tips ----------
+const Tips = {
+  n(k) { try { return +localStorage.getItem('tip-' + k) || 0; } catch { return 9; } },
+  show(scr, k, text, max = 3) {
+    if (this.n(k) >= max) return; try { localStorage.setItem('tip-' + k, this.n(k) + 1); } catch {}
+    scr.el.querySelector('.wTip')?.remove();
+    const t = document.createElement('div'); t.className = 'wTip'; t.innerHTML = `<span>${text}</span><button type="button" aria-label="Got it">✕</button>`;
+    t.querySelector('button').onclick = e => { e.stopPropagation(); t.remove(); try { localStorage.setItem('tip-' + k, 99); } catch {} };
+    scr.el.append(t); setTimeout(() => t.classList.add('on'), 30); setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 300); }, 5200);
+  }
+};
+(() => {
+  const refresh = Screen.prototype.refresh;
+  Screen.prototype.refresh = function () {
+    refresh.call(this);
+    const s = scrById(this.id); if (!s) return;
+    const list = Swipe.order(), k = list.findIndex(q => q.id === s.id);
+    let d = this.el.querySelector('.pgDots'); if (!d) { d = document.createElement('div'); d.className = 'pgDots'; this.el.append(d); d.onclick = e => { const b = e.target.closest('i'); if (b) { this._dir = +b.dataset.k > k ? 1 : -1; this.go(list[+b.dataset.k].id, true); } }; }
+    d.hidden = list.length < 2 || k < 0;
+    d.innerHTML = list.map((q, i) => `<i data-k="${i}" class="${i === k ? 'on' : ''}" title="${esc(q.title)}"></i>`).join('');
+    // tips the first few times
+    if (this.mode !== 'edit' && this._tipFor !== this.id) {
+      this._tipFor = this.id;
+      const tapBox = s.sections.find(x => (x.tap && x.tap.do) || SHOWONLY.has(x.type));
+      setTimeout(() => {
+        if (list.length > 1 && k >= 0) Tips.show(this, 'swipe', '👈 Swipe sideways for your next page 👉');
+        else if (tapBox) Tips.show(this, 'tapbox', '👆 Tap a box to open it full screen');
+      }, 700);
+    }
+    if (this.mode === 'edit' && sel && this._tipSel !== sel) { this._tipSel = sel; const x = findSec(sel); if (x && x.type !== 'empty') Tips.show(this, 'edit', 'Tap ✏️ to change anything: words, colour, size, and what a tap does (open a page, full screen, its own screen…)'); }
+  };
+})();
 document.addEventListener('keydown', e => {
   if ($('preview').hidden || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (e.key === 'ArrowRight') Swipe.step(previewer, 1); else if (e.key === 'ArrowLeft') Swipe.step(previewer, -1);
@@ -107,6 +141,11 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- Insert a photo: camera, this device, or search ----------
+// Backup pictures: the main photo of matching Wikipedia articles
+const wikiPics = (q, n) => fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=${Math.min(20, n + 4)}&prop=pageimages&piprop=thumbnail|original&pithumbsize=500`)
+  .then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(d => Object.values((d.query || {}).pages || {}).sort((a, b) => a.index - b.index).filter(p => p.original && /\.(jpe?g|png|webp)$/i.test(p.original.source))
+    .map(p => ({ src: p.original.source, thumb: p.thumbnail ? p.thumbnail.source : '', title: p.title, by: 'Wikipedia', lic: '' })));
 const PhotoPick = {
   id: null, mode: 'set',
   sheet() {
@@ -137,6 +176,7 @@ const PhotoPick = {
     if (AI.url) tries.push(() => fetch(`${AI.url}/pics?q=${encodeURIComponent(q)}&n=${n}&device=${encodeURIComponent(AI.device)}`).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => d.pics || []));
     tries.push(() => fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${n}&mature=false`).then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(d => (d.results || []).map(p => ({ src: p.url, thumb: p.thumbnail, title: p.title || '', by: p.creator || '', lic: (p.license || '').toUpperCase() }))));
+    tries.push(() => wikiPics(q, n));
     for (const t of tries) { try { const r = await t(); if (r.length) return r.slice(0, n); } catch {} }
     return [];
   },
@@ -219,9 +259,9 @@ const EditPanel = {
     };
     box.innerHTML = `<div class="wsHead"><b>✏️ ${esc(NAME[x.type] || 'Box')}</b><button type="button" class="iconBtn wsX" aria-label="Close">✕</button></div>
       ${fieldsOf(x.type).map(field).join('')}
-      <p class="wH">When tapped</p>${segHtml('tap wrap3', [['', 'Nothing'], ['full', 'Full screen'], ['page', 'Go to page'], ['own', 'Its own screen'], ['pop', 'Pop-up'], ['link', 'Link']], t.do)}
+      <p class="wH">When tapped</p>${segHtml('tap wrap3', [['', 'Nothing'], ['full', 'Full screen'], ['page', 'Go to page'], ['own', '🔒 Hidden page'], ['pop', 'Pop-up'], ['link', 'Link']], t.do)}
       ${t.do === 'page' ? `<div class="wF"><select data-tap="to"><option value="">Pick a page…</option>${mains.map(s => `<option value="${s.id}"${t.to === s.id ? ' selected' : ''}>${esc(s.title)}</option>`).join('')}<option value="+new">＋ A new page</option></select></div>` : ''}
-      ${t.do === 'own' ? `<div class="wF"><button type="button" class="wBtnRow" data-goown="1">📄 Design its screen</button></div>` : ''}
+      ${t.do === 'own' ? `<div class="wF"><button type="button" class="wBtnRow" data-goown="1">📄 Open the hidden page to add boxes</button><small class="wNote">Only this box opens it. It is not in the tabs or swipes, and it has a Back button.</small></div>` : ''}
       ${t.do === 'pop' ? `<label class="wF"><span>Pop-up words</span><textarea data-tap="text" rows="2" maxlength="300">${esc(t.text)}</textarea></label>` : ''}
       ${t.do === 'link' ? `<label class="wF"><span>Web address</span><input data-tap="url" value="${esc(t.url)}" placeholder="https://…" inputmode="url"></label>` : ''}
       ${x.type === 'sticker' || x.type === 'space' ? '' : `<p class="wH">Colour</p><div class="wSw"><button type="button" data-c="" class="none" aria-label="No colour">✕</button>${['#4cc9f0', '#3ddc97', '#ffd23f', '#ff8a5b', '#ff5d8f', '#a99bff', ...SWATCH].map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-pressed="${x.color === c}" aria-label="Colour"></button>`).join('')}</div>`}

@@ -226,3 +226,16 @@ html:not(.appMode) .preview .wFull header{padding-left:100px}
 .wFullBody>.sec.s-quote{justify-content:center;padding:24px}
 .sec:has(> .wFullBtn) .wHd{padding-right:24px}
 .wFullBody>.sec .wCar figure{max-height:none}
+
+/* ---------- Page dots + first-time tips ---------- */
+.screen{position:relative}
+.pgDots{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:6;display:flex;gap:6px;padding:6px 9px;border-radius:99px;background:color-mix(in srgb,var(--sBg,#000) 70%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pgDots[hidden]{display:none}
+.screen:has(> .tabBar:not([hidden])) .pgDots{bottom:calc(var(--tabH,62px) + 8px)}
+.pgDots i{width:6px;height:6px;border-radius:4px;background:color-mix(in srgb,var(--sInk,#fff) 35%,transparent);cursor:pointer;transition:width .2s}
+.pgDots i.on{width:16px;background:var(--sInk,#fff)}
+.wTip{position:absolute;left:12px;right:12px;top:84px;z-index:65;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-radius:14px;background:#1d2029;color:#fff;font:600 13px/1.35 Inter,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3);transform:translateY(-8px);opacity:0;transition:opacity .25s,transform .25s;pointer-events:auto}
+.wTip.on{opacity:1;transform:none}
+.wTip span{flex:1}
+.wTip button{flex:none;width:26px;height:26px;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;font-size:12px}
+.wNote{display:block;font-size:11.5px;color:#6b6a65;margin-top:4px;line-height:1.35}
