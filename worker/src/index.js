@@ -2,12 +2,15 @@
 // A tiny private server: it keeps the Claude API key secret, checks daily limits, and talks to Claude.
 //   POST /build  { device, message, app, history }  -> { reply, question, choices, ops, left }
 //   POST /ask    { device, prompt, input, appName }  -> { answer, left }
+//   POST /feed   { device, kind: 'news', topic } | { device, kind: 'canvas', link } -> { items }   (passed through, never saved)
+//   POST /today  { device, due, news, weather, hour } -> { summary, left }
 //   GET  /       -> { ok, model }
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
-import { BUILD_SYSTEM, ASK_SYSTEM } from './prompt.js';
+import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM } from './prompt.js';
+import { getNews, getCanvas } from './feeds.js';
 
-const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'empty'];
+const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'wxnow', 'daylight', 'goals', 'countdown', 'flags', 'due', 'news', 'today', 'empty'];
 
 // One shape per kind of change, so the AI fills in exactly the fields that change needs.
 // Every field is required: "" or 0 means "not needed" (the builder treats those as empty).
@@ -87,11 +90,12 @@ const json = (data, status, headers) => new Response(JSON.stringify(data), { sta
 async function limit(env, req, device, kind) {
   const ip = req.headers.get('CF-Connecting-IP') || 'ip?';
   const dev = clip(device, 40).replace(/[^\w-]/g, '') || 'anon';
-  const perDevice = kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : num(env.BUILD_PER_DEVICE, 40);
+  const perDevice = kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : kind === 'today' ? num(env.TODAY_PER_DEVICE, 8) : kind === 'feed' ? num(env.FEED_PER_DEVICE, 300) : num(env.BUILD_PER_DEVICE, 40);
   const perIp = num(env.PER_NETWORK, 1500); // a whole school can share one network
-  const total = num(env.TOTAL_PER_DAY, 3000); // protects the bill
+  const total = kind === 'feed' ? num(env.FEED_TOTAL_PER_DAY, 8000) : num(env.TOTAL_PER_DAY, 3000); // protects the bill (feeds cost no AI)
   const stub = env.LIMITS.get(env.LIMITS.idFromName('all'));
-  return stub.take([`${kind}|d|${dev}`, `ip|${ip}`, 'total'], [perDevice, perIp, total]);
+  const pool = kind === 'feed' ? 'feed|' : '';
+  return stub.take([`${kind}|d|${dev}`, `${pool}ip|${ip}`, `${pool}total`], [perDevice, kind === 'feed' ? perIp * 10 : perIp, total]);
 }
 
 function textOf(msg) { return msg.content.filter(b => b.type === 'text').map(b => b.text).join(''); }
@@ -133,25 +137,56 @@ async function ask(body, env, client) {
   return { status: 200, data: { answer: clip(textOf(res).trim(), 800) || 'Hmm, I am not sure. Try asking another way!' } };
 }
 
+// A short morning summary of a student's day: what's due, the weather, the news.
+async function today(body, env, client) {
+  const list = (a, n) => (Array.isArray(a) ? a : []).slice(0, n);
+  const due = list(body.due, 12).map(d => `- ${clip(d.title, 120)}${d.course ? ` (${clip(d.course, 40)})` : ''}, ${clip(d.whenText || d.when, 40)}`).join('\n');
+  const news = list(body.news, 5).map(n => `- ${clip(n.title, 160)}${n.source ? ` (${clip(n.source, 20)})` : ''}`).join('\n');
+  const weather = clip(body.weather, 200);
+  if (!due && !news && !weather) return { status: 400, data: { error: 'empty' } };
+  const hour = Math.max(0, Math.min(23, parseInt(body.hour, 10) || 8));
+  const user = `Time of day: ${hour}:00\n\nDue soon:\n${due || '(nothing linked)'}\n\nWeather: ${weather || '(not shown)'}\n\nHeadlines:\n${news || '(none)'}`;
+  const res = await client.messages.create({
+    model: env.MODEL || 'claude-haiku-5-5',
+    max_tokens: 700,
+    system: TODAY_SYSTEM,
+    output_config: { effort: 'low' },
+    messages: [{ role: 'user', content: user }]
+  });
+  if (res.stop_reason === 'refusal') return { status: 200, data: { summary: '' } };
+  return { status: 200, data: { summary: clip(textOf(res).trim(), 600) } };
+}
+
 export default {
   async fetch(req, env) {
     const h = cors(req, env);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') return json({ ok: !!env.ANTHROPIC_API_KEY, model: env.MODEL || 'claude-haiku-5-5' }, 200, h);
-    if (req.method !== 'POST' || !['/build', '/ask'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
-    if (!env.ANTHROPIC_API_KEY) return json({ error: 'not_set_up' }, 503, h);
+    if (req.method !== 'POST' || !['/build', '/ask', '/feed', '/today'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
     if (Number(req.headers.get('Content-Length') || 0) > 60000) return json({ error: 'too_big' }, 413, h);
 
     let body;
     try { body = await req.json(); } catch { return json({ error: 'bad_json' }, 400, h); }
-    const kind = url.pathname === '/ask' ? 'ask' : 'build';
+    const kind = url.pathname.slice(1);
+
+    // Live feeds need no AI key: pass the data through and forget it.
+    if (kind === 'feed') {
+      const lim = await limit(env, req, body.device, 'feed');
+      if (!lim.ok) return json({ error: 'limit', left: 0 }, 429, h);
+      try {
+        const r = body.kind === 'canvas' ? await getCanvas(body.link) : await getNews(String(body.topic || ''));
+        return json(r.data, r.status, { ...h, 'Cache-Control': 'no-store' });
+      } catch { return json({ error: 'offline' }, 502, h); }
+    }
+
+    if (!env.ANTHROPIC_API_KEY) return json({ error: 'not_set_up' }, 503, h);
     const lim = await limit(env, req, body.device, kind);
     if (!lim.ok) return json({ error: 'limit', left: 0 }, 429, h);
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 45000 });
     try {
-      const r = kind === 'ask' ? await ask(body, env, client) : await build(body, env, client);
+      const r = kind === 'ask' ? await ask(body, env, client) : kind === 'today' ? await today(body, env, client) : await build(body, env, client);
       return json({ ...r.data, left: lim.left }, r.status, h);
     } catch (e) {
       if (e instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 503, h);

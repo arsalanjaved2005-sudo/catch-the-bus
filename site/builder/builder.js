@@ -1017,7 +1017,7 @@ function compactApp() {
   const box = x => { const o = {}; for (const [k, v] of Object.entries(x)) { if (k === 'src') { if (v) o.photo = 'chosen'; continue; } if (k === 'w' || k === 'ht' || v === '' || v == null) continue; o[k] = v; } o.w = wOf(x); o.rows = hOf(x); return o; };
   return { name: state.name, theme: state.theme, pal: state.pal || 'classic', currentPage: cur().id, selectedBox: sel || null, pages: state.screens.map(s => ({ id: s.id, title: s.title, boxes: s.sections.map(box) })) };
 }
-const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'place', 'units', 'cases', 'otherwise'], weather: ['title', 'place', 'view', 'units', 'color'], chart: ['title', 'data', 'range', 'place', 'units', 'color'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], empty: [] };
+const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'place', 'units', 'cases', 'otherwise'], weather: ['title', 'place', 'view', 'units', 'color'], chart: ['title', 'data', 'range', 'place', 'units', 'color'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], due: ['title'], news: ['topic', 'title'], today: ['title', 'place'], countdown: ['label', 'emoji', 'date'], empty: [] };
 const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : (COLORS[String(v || '').toLowerCase()] || '');
 const looks = o => o && typeof o === 'object' ? { say: clip(o.say, 60), emoji: clip(o.emoji, 8), color: hex(o.color) } : null;
 // Only known settings get through, each checked and kept in range.
@@ -1045,6 +1045,8 @@ function cleanProps(type, p, ref) {
     else if (k === 'data') v = window.LIVEDATA && LIVEDATA.kinds.includes(v) ? v : 'temp';
     else if (k === 'units') v = String(v).toUpperCase() === 'C' ? 'C' : 'F';
     else if (k === 'place') v = clip(v, 60) || 'Seattle';
+    else if (k === 'topic') v = ['humanity', 'world', 'us', 'tech', 'science', 'climate', 'health', 'uw'].includes(v) ? v : 'humanity';
+    else if (k === 'date') v = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
     else if (k === 'cases') v = (Array.isArray(v) ? v : []).slice(0, 6).map(c => ({ op: ['>', '>=', '<', '<=', '='].includes(c && c.op) ? c.op : '>', value: +(c && c.value) || 0, ...looks(c) }));
     else if (k === 'otherwise') v = looks(v);
     else if (k === 'route') v = v ? clip(v, 12) : null;
@@ -1251,7 +1253,11 @@ const TOOLS = [
     { e: '🌬️', l: 'Air chart', d: 'How clean the air was each day', t: 'chart', w: 4, p: { data: 'air', range: 'past' } },
     { e: '☀️', l: 'Sun (UV) chart', d: 'How strong the sun will be', t: 'chart', w: 4, p: { data: 'uv', range: 'next' } },
     { e: '🌋', l: 'Earthquakes chart', d: 'Real earthquakes each day', t: 'chart', w: 4, p: { data: 'quakes', range: 'past' } }] }] : []),
-  ...(window.GAMES ? [{ e: '🌍', l: 'World', items: Object.entries(GAMES.info).map(([t, v]) => ({ e: v.e, l: v.name, d: v.d, t })) }] : []),
+  ...(window.GAMES && GAMES.types.due ? [{ e: '🎓', l: 'My stuff', items: [
+    { e: '📚', l: 'Due Soon', d: 'What’s due, from your Canvas', t: 'due' },
+    { e: '✨', l: 'Today by AI', d: 'A short AI note about your day', t: 'today' },
+    ...[['humanity', '🤝', 'Humanity news'], ['world', '🌍', 'World news'], ['uw', '🐺', 'UW news'], ['tech', '💻', 'Tech news'], ['climate', '🌱', 'Climate news']].map(([topic, e, l]) => ({ e, l, d: 'Live headlines', t: 'news', p: { topic } }))] }] : []),
+  ...(window.GAMES ? [{ e: '🌍', l: 'World', items: Object.entries(GAMES.info).filter(([t]) => !['due', 'news', 'today'].includes(t)).map(([t, v]) => ({ e: v.e, l: v.name, d: v.d, t })) }] : []),
   { e: '📐', l: 'Layout', layout: true, items: [
     { e: '⬜', l: 'Empty box', d: 'Fill it in later', t: 'empty' },
     { e: '➖', l: 'Space', d: 'A gap between things', t: 'space' }] },
@@ -1444,7 +1450,7 @@ const TPLS = [
 const TPLCAT = { 'blank-app': 'Start fresh', 'blank-dark': 'Start fresh', 'blank-game': 'Start fresh', bus: 'Buses', guess: 'Buses', trip: 'Buses' };
 TPLS.forEach(t => { t.cat = t.cat || TPLCAT[t.id] || 'School and fun'; });
 if (window.GAMES) TPLS.unshift(...GAMES.templates);
-const TPLCATS = ['World games', 'Real-data games', 'Real-world helpers', 'Buses', 'School and fun', 'Start fresh'];
+const TPLCATS = ['Personal dashboards', 'World games', 'Real-data games', 'Real-world helpers', 'Buses', 'School and fun', 'Start fresh'];
 const tplGroups = cards => TPLCATS.map(c => [c, TPLS.filter(t => t.cat === c)]).filter(([, l]) => l.length).map(([c, l]) => `<p class="tplCat">${esc(c)}</p>${cards(l)}`).join('');
 const tplById = id => TPLS.find(t => t.id === id);
 function tplMini(t) {
