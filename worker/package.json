@@ -1,0 +1,15 @@
+{
+  "name": "app-builder-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
+  }
+}

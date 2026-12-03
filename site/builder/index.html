@@ -37,32 +37,33 @@
 
   <div id="tools" class="tools"><div id="tBar" class="tBar" role="toolbar" aria-label="Tools"></div><div id="tTray" class="tTray" hidden></div></div>
 
-  <nav id="screens" class="screens" aria-label="Screens"></nav>
+  <aside id="aiSide" class="side" aria-label="AI helper">
+    <div class="sideHead"><b><span class="spk" aria-hidden="true">✨</span> AI helper</b><span id="aiLeft" class="aiLeft"></span><button class="iconBtn sideX" type="button" data-close="aiSide" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    <ol id="steps" class="steps" aria-label="Your steps"></ol>
+    <div id="msgs" class="msgs" aria-live="polite"></div>
+    <div id="chips" class="chips"></div>
+    <form id="ask" class="ask" autocomplete="off">
+      <input id="askInput" placeholder="Tell me your idea, in any words" aria-label="Tell the AI helper what to build" enterkeyhint="send" maxlength="600">
+      <button id="micBtn" class="ghost mic" type="button" aria-label="Talk instead of typing" hidden>🎤</button>
+      <button class="primary" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </form>
+    <p id="honest" class="honest"></p>
+  </aside>
 
   <main class="stage">
+    <nav id="screens" class="screens" aria-label="Pages"></nav>
     <div class="phone" id="phoneFrame"><div id="screen" class="screen"></div></div>
   </main>
 
-  <aside class="side" aria-label="Tools">
-    <div class="tabs" role="tablist">
-      <button class="sTab" role="tab" data-tab="look" aria-selected="false"><span class="e">🎨</span><span>Look</span></button>
-      <button class="sTab" role="tab" data-tab="help" aria-selected="false"><span class="e">💬</span><span>Help</span><b id="helpBadge" class="badge" hidden></b></button>
-    </div>
-    <div class="panel" id="pLook" data-panel="look" hidden>
-      <p class="pLabel">Style</p><div id="styleRow" class="styleRow"></div>
-      <p class="pLabel">Colours</p><div id="palRow" class="palRow"></div>
-    </div>
-    <div class="panel chat" id="pHelp" data-panel="help" hidden>
-      <ol id="steps" class="steps" aria-label="Your steps"></ol>
-      <div id="msgs" class="msgs" aria-live="polite"></div>
-      <div id="chips" class="chips"></div>
-      <form id="ask" class="ask" autocomplete="off">
-        <input id="askInput" placeholder="Ask me, or tell me what to add" aria-label="Ask the helper" enterkeyhint="send">
-        <button class="primary" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      </form>
-      <p class="honest">I'm a simple helper for now. I know lots of words, but not all of them yet.</p>
-    </div>
+  <aside id="tplSide" class="tplSide" aria-label="Templates">
+    <div class="sideHead"><b>🧩 Templates</b><button class="iconBtn sideX" type="button" data-close="tplSide" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    <div id="tplList" class="tplList"></div>
   </aside>
+
+  <nav id="mBar" class="mBar" aria-label="Open panels">
+    <button type="button" class="primary" data-open="aiSide"><span>✨</span>AI helper</button>
+    <button type="button" class="ghost" data-open="tplSide"><span>🧩</span>Templates</button>
+  </nav>
 </div>
 
 <!-- Try the app (full screen) -->
@@ -88,6 +89,7 @@
 
 <script src="../vendor/leaflet.js"></script>
 <script src="../vendor/qrcode.js"></script>
+<script src="ai-config.js"></script>
 <script src="builder.js"></script>
 </body>
 </html>

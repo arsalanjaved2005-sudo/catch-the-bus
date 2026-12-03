@@ -1,5 +1,6 @@
 // App Builder (preview): build a phone app one section at a time by saying what goes in each section.
-// Requests are matched to reliable ready-made sections with simple phrase rules. No AI model yet.
+// The AI helper (worker/ in this repo) turns plain words into changes. When it is off or out of turns,
+// requests are matched to ready-made sections with simple phrase rules instead.
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,8 +21,14 @@ const ICON = {
   home: '<svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   dot: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
 };
-const NAME = { empty: 'Empty box', hero: 'Title', card: 'Info card', check: 'Checklist', poll: 'Vote', sticker: 'Sticker', space: 'Space', text: 'Text', map: 'Map', list: 'Bus list', quiz: 'Guess game', timer: 'Timer', score: 'Score', stat: 'Live count', button: 'Button', image: 'Photo' };
-const CARD = new Set(['map', 'list', 'quiz', 'timer', 'score', 'stat', 'image', 'hero', 'card', 'check', 'poll']);
+const NAME = { empty: 'Empty box', hero: 'Title', card: 'Info card', check: 'Checklist', poll: 'Vote', sticker: 'Sticker', space: 'Space', text: 'Text', map: 'Map', list: 'Bus list', quiz: 'Guess game', timer: 'Timer', score: 'Score', stat: 'Live count', button: 'Button', image: 'Photo', rule: 'Smart box', ask: 'Ask AI' };
+const CARD = new Set(['map', 'list', 'quiz', 'timer', 'score', 'stat', 'image', 'hero', 'card', 'check', 'poll', 'rule', 'ask']);
+// Each page is a grid 4 squares wide. w = squares across, ht = rows tall. Some boxes need room.
+const MINW = { map: 2, list: 2, quiz: 4, check: 2, poll: 2, hero: 2, ask: 2 };
+const SMALL = new Set(['timer', 'score', 'stat', 'sticker']);
+const SIZES = [['Small', 1, 1], ['Wide', 2, 1], ['Long', 3, 1], ['Full row', 4, 1], ['Tall', 1, 2], ['Big', 2, 2], ['Huge', 4, 2]];
+const wOf = x => Math.min(4, Math.max(x.w || 4, MINW[x.type] || 1)), hOf = x => Math.min(3, Math.max(x.ht || 1, 1));
+const glow = new Set();
 
 // ---------- Project state ----------
 let state = null, sel = null, undoStack = [];
@@ -113,7 +120,7 @@ const TYPES = {
         update() {
           if (el.dataset.k === state.theme) return; el.dataset.k = state.theme;
           const opts = state.theme === 'goofy' ? ['Guess game', 'Map with live buses', 'Score', 'Timer', 'Button'] : ['Map with live buses', 'Bus list', 'Button', 'Text', 'Live count'];
-          el.innerHTML = `<p><b>Empty box</b>${TAP} here and tell me what goes in it, or pick one:</p><div class="fillChips">${opts.map(o => `<button type="button">${o}</button>`).join('')}</div>`;
+          el.innerHTML = `<p><b>Empty box</b><span>${TAP} here and tell me what goes in it, or pick one:</span></p><div class="fillChips">${opts.map(o => `<button type="button">${o}</button>`).join('')}</div>`;
           el.querySelectorAll('.fillChips button').forEach(b => b.onclick = e => { e.stopPropagation(); sel = x.id; run(FILL[b.textContent]); });
         }
       };
@@ -274,7 +281,7 @@ const TYPES = {
       el.querySelector('.rs').onclick = e => { e.stopPropagation(); stop(); left = secs; paint(); };
       return {
         update(x) { el.querySelector('.lbl').textContent = x.label || 'Timer'; el.style.setProperty('--bcol', x.color || ''); el.style.setProperty('--sz', x.sz || 1); if (x.secs !== secs) { stop(); secs = left = x.secs; } paint(); },
-        start() { if (!iv) go.click(); }, destroy: stop
+        start() { if (!iv) go.click(); }, left: () => left, destroy: stop
       };
     }
   },
@@ -283,11 +290,11 @@ const TYPES = {
       el.innerHTML = '<div class="tl"><span class="lbl"></span><span class="big">0</span></div><div class="ctrls"><button class="soft dn" type="button" aria-label="Minus one">−1</button><button class="up" type="button" aria-label="Plus one">+1</button></div>';
       const num = el.querySelector('.big'); let v = 0;
       const step = () => (findSec(x.id) || x).step || 1;
-      const set = d => { v = Math.max(0, v + d); num.textContent = v; num.classList.remove('bump'); void num.offsetWidth; num.classList.add('bump'); };
+      const set = d => { v = Math.max(0, v + d); scr.emit('scored'); num.textContent = v; num.classList.remove('bump'); void num.offsetWidth; num.classList.add('bump'); };
       el.querySelector('.up').onclick = e => { e.stopPropagation(); set(step()); markDid('score'); };
       el.querySelector('.dn').onclick = e => { e.stopPropagation(); set(-step()); };
       const off = scr.on('point', n => set(n * step()));
-      return { update(x) { el.querySelector('.lbl').textContent = x.label || 'Score'; el.style.setProperty('--bcol', x.color || ''); el.style.setProperty('--sz', x.sz || 1); }, destroy: off };
+      return { update(x) { el.querySelector('.lbl').textContent = x.label || 'Score'; el.style.setProperty('--bcol', x.color || ''); el.style.setProperty('--sz', x.sz || 1); }, value: () => v, destroy: off };
     }
   },
   stat: {
@@ -368,6 +375,55 @@ const TYPES = {
     }
   },
   space: { mount(el) { el.innerHTML = '<i></i>'; return { update() {} }; } },
+  // Smart box: watches live data (or a score or timer) and shows a different message for each case.
+  rule: {
+    mount(el, x, scr) {
+      el.innerHTML = '<div class="rEmo"></div><div class="rSay"></div><div class="rVal"></div>';
+      const emo = el.querySelector('.rEmo'), sayEl = el.querySelector('.rSay'), val = el.querySelector('.rVal');
+      const read = xx => {
+        const src = xx.source || 'count', route = xx.route || null, rt = route ? `route ${route} ` : '';
+        if (src === 'hour') { const d = new Date(); return [d.getHours(), 'Time: ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })]; }
+        if (src === 'score') { const t = scr.firstOf('score'); return t ? [t.value(), 'Score: ' + t.value()] : [null, 'Put a score on this page']; }
+        if (src === 'timer') { const t = scr.firstOf('timer'); return t ? [t.left(), t.left() + ' seconds left'] : [null, 'Put a timer on this page']; }
+        if (!Live.data) return [null, Live.err ? "Couldn't load live buses" : 'Loading live buses…'];
+        const list = Live.buses(route);
+        if (src === 'count') return [list.length, `${list.length} ${rt}buses running`];
+        const mapI = scr.firstOf('map'), ref = scr.userLoc || (mapI ? mapI.center() : DOWNTOWN);
+        const near = list.map(b => [b, meters(ref, [b.lat, b.lon])]).sort((a, b) => a[1] - b[1]);
+        if (!near.length) return [null, `No ${rt}buses running right now`];
+        if (src === 'distance') return [Math.round(near[0][1]), `Nearest ${rt}bus: ${distText(near[0][1])}`];
+        const b = near.find(([b]) => b.late != null); if (!b) return [null, 'Metro has no late times right now'];
+        const m = b[0].late; return [m, `Route ${b[0].route}: ${m > 0 ? m + ' min late' : m < 0 ? -m + ' min early' : 'on time'}`];
+      };
+      const test = (v, c) => { const n = +c.value; return c.op === '>' ? v > n : c.op === '>=' ? v >= n : c.op === '<' ? v < n : c.op === '<=' ? v <= n : v === n; };
+      const paint = () => {
+        const xx = findSec(x.id) || x, [v, line] = read(xx);
+        const hit = v == null ? null : (xx.cases || []).find(c => test(v, c)) || xx.otherwise || null;
+        const show = hit || { say: xx.title || 'Smart box', emoji: '🧠' };
+        emo.textContent = show.emoji || ''; emo.hidden = !show.emoji; sayEl.textContent = show.say || '';
+        val.textContent = line;
+        el.classList.toggle('lit', !!(hit && hit.color)); el.style.setProperty('--rc', (hit && hit.color) || ''); el.style.setProperty('--rt', hit && hit.color ? textOn(hit.color) : '');
+      };
+      const unsub = Live.sub(paint), iv = setInterval(paint, 1000), off = scr.on('scored', () => setTimeout(paint)), off2 = scr.on('located', paint);
+      return { update() { paint(); }, destroy() { unsub(); clearInterval(iv); off(); off2(); } };
+    }
+  },
+  // Ask AI: people using the app type something, and the AI answers, doing the job the student gave it.
+  ask: {
+    mount(el, x, scr) {
+      el.innerHTML = `<div class="askHead"><span class="emo"></span><h3></h3></div><p class="askJob" data-ph="Tell the AI its job here"></p><form class="askF" autocomplete="off"><input maxlength="300" aria-label="Your question"><button type="submit"></button></form><div class="askOut" aria-live="polite"></div>`;
+      const f = el.querySelector('form'), inp = f.querySelector('input'), btn = f.querySelector('button'), out = el.querySelector('.askOut'), h3 = el.querySelector('h3'), emo = el.querySelector('.emo'), job = el.querySelector('.askJob');
+      editable(h3, x.id, 'title', scr); editable(job, x.id, 'prompt', scr);
+      inp.addEventListener('keydown', e => e.stopPropagation());
+      f.onsubmit = async e => {
+        e.preventDefault(); e.stopPropagation(); const q = inp.value.trim(); if (!q || btn.disabled) return;
+        out.className = 'askOut wait'; out.textContent = '✨ Thinking…'; btn.disabled = true;
+        const r = await AI.ask((findSec(x.id) || x).prompt, q);
+        btn.disabled = false; out.className = 'askOut'; out.textContent = r; markDid('ask');
+      };
+      return { update(xx) { setText(h3, xx.title); emo.textContent = xx.emoji || '🤖'; setText(job, xx.prompt); job.hidden = scr.mode !== 'edit'; inp.placeholder = xx.placeholder || 'Type here…'; btn.textContent = xx.button || 'Ask'; el.style.setProperty('--bcol', xx.color || ''); } };
+    }
+  },
   image: {
     mount(el, x, scr) {
       return {
@@ -407,8 +463,8 @@ class Screen {
   show(id) {
     if (id !== this.id) {
       this.reset(); this.id = id;
-      this.el.innerHTML = `<div class="bgfx"></div><header class="appHead"><button class="hb back" type="button" aria-label="Back">${ICON.back}</button><h1></h1></header><div class="appBody"></div><nav class="tabBar"></nav>`;
-      this.body = this.el.querySelector('.appBody');
+      this.el.innerHTML = `<div class="bgfx"></div><header class="appHead"><button class="hb back" type="button" aria-label="Back">${ICON.back}</button><h1></h1></header><div class="appBody"><div class="appGrid"></div></div><nav class="tabBar"></nav>`;
+      this.body = this.el.querySelector('.appGrid');
       this.el.querySelector('.back').onclick = () => this.follow('back');
       const h1 = this.el.querySelector('h1');
       if (this.mode === 'edit') {
@@ -440,10 +496,14 @@ class Screen {
       if (!i) { i = this.make(x); this.inst.set(x.id, i); }
       if (this.body.children[k] !== i.wrap) this.body.insertBefore(i.wrap, this.body.children[k] || null);
       i.wrap.classList.toggle('sel', this.mode === 'edit' && sel === x.id);
+      const w = wOf(x), h = hOf(x);
+      i.wrap.style.gridColumn = 'span ' + w; i.wrap.style.gridRow = h > 1 ? 'span ' + h : ''; i.wrap.dataset.w = w;
+      if (glow.has(x.id)) { glow.delete(x.id); i.wrap.classList.remove('glow'); void i.wrap.offsetWidth; i.wrap.classList.add('glow'); }
       i.update(x); k++;
       for (const n of i.chrome || []) if (n.parentNode !== i.wrap) i.wrap.append(n); // keep the edit tools if a box redrew itself
     }
     for (const [id, i] of this.inst) if (!seen.has(id)) { i.destroy && i.destroy(); i.wrap.remove(); this.inst.delete(id); }
+    if (this.mode === 'edit') { const half = this.body.clientWidth / 2; for (const i of this.inst.values()) i.wrap.classList.toggle('lefty', i.wrap.offsetLeft + i.wrap.offsetWidth / 2 < half && i.wrap.offsetWidth < half * 1.4); }
   }
   make(x) {
     const wrap = document.createElement('div');
@@ -453,18 +513,26 @@ class Screen {
     if (this.mode === 'edit') {
       const tools = document.createElement('div'); tools.className = 'secTools';
       const canColor = !['quiz', 'list', 'image', 'space', 'empty'].includes(x.type), canSize = !['quiz', 'list', 'space', 'empty', 'check', 'poll', 'card'].includes(x.type);
-      tools.innerHTML = `<button class="nm" tabindex="-1">${NAME[x.type]}</button>${canColor ? `<button class="sw" type="button" aria-label="${x.type === 'sticker' ? 'Change sticker' : 'Colour'}">${x.type === 'sticker' ? '😀' : '🎨'}</button>` : ''}${canSize ? '<button class="sm" type="button" aria-label="Smaller">A−</button><button class="bg" type="button" aria-label="Bigger">A+</button>' : ''}<button class="mu" type="button" aria-label="Move up">${ICON.up}</button><button class="md" type="button" aria-label="Move down">${ICON.down}</button><button class="rm" type="button" aria-label="Remove">${ICON.x}</button>`;
+      tools.innerHTML = `<button class="nm" tabindex="-1">${NAME[x.type]}</button>${canColor ? `<button class="sw" type="button" aria-label="${x.type === 'sticker' ? 'Change sticker' : 'Colour'}">${x.type === 'sticker' ? '😀' : '🎨'}</button>` : ''}${canSize ? '<button class="sm" type="button" aria-label="Smaller">A−</button><button class="bg" type="button" aria-label="Bigger">A+</button>' : ''}<button class="szb" type="button" aria-label="Box size">▦</button><button class="mu" type="button" aria-label="Move up">${ICON.up}</button><button class="md" type="button" aria-label="Move down">${ICON.down}</button><button class="rm" type="button" aria-label="Remove">${ICON.x}</button>`;
       tools.querySelector('.mu').onclick = e => { e.stopPropagation(); moveSec(x.id, -1); };
       tools.querySelector('.md').onclick = e => { e.stopPropagation(); moveSec(x.id, 1); };
       tools.querySelector('.rm').onclick = e => { e.stopPropagation(); removeSec(x.id); };
       wrap.append(tools); wrap._chrome = [tools];
+      // size picker, corner grip to resize, and drag the name chip to move
+      const sp = document.createElement('div'); sp.className = 'sizePick'; wrap.append(sp); wrap._chrome.push(sp);
+      sp.innerHTML = SIZES.map(([l, w, h]) => `<button type="button" data-w="${w}" data-h="${h}"${w < (MINW[x.type] || 1) ? ' disabled' : ''}><span class="szi" style="--w:${w};--h:${h}">${'<i></i>'.repeat(w * h)}</span>${l}</button>`).join('') + (MINW[x.type] > 1 ? `<p>A ${NAME[x.type].toLowerCase()} needs at least ${MINW[x.type]} squares across.</p>` : '');
+      sp.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; e.stopPropagation(); setSize(x.id, +b.dataset.w, +b.dataset.h); sp.classList.remove('on'); };
+      tools.querySelector('.szb').onclick = e => { e.stopPropagation(); sp.classList.toggle('on'); wrap.querySelector('.swatches')?.classList.remove('on'); };
+      const grip = document.createElement('div'); grip.className = 'grip'; grip.title = 'Drag to change the size'; wrap.append(grip); wrap._chrome.push(grip);
+      grip.addEventListener('pointerdown', e => resizeDrag(e, x.id, wrap, this));
+      const nm = tools.querySelector('.nm'); nm.title = 'Drag to move'; nm.addEventListener('pointerdown', e => moveDrag(e, x.id, wrap, this));
       if (canSize) { tools.querySelector('.sm').onclick = e => { e.stopPropagation(); resizeSec(x.id, -1); }; tools.querySelector('.bg').onclick = e => { e.stopPropagation(); resizeSec(x.id, 1); }; }
       if (canColor) {
         const sw = document.createElement('div'); sw.className = 'swatches'; wrap.append(sw); wrap._chrome.push(sw);
         sw.innerHTML = x.type === 'sticker' ? STICKERS.map(e => `<button type="button" style="font-size:20px;background:#fff">${e}</button>`).join('')
           : `<button class="none" type="button" data-c="">✕</button>` + SWATCH.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join('');
         sw.onclick = e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); colorSec(x.id, x.type === 'sticker' ? b.textContent : b.dataset.c); sw.classList.remove('on'); };
-        tools.querySelector('.sw').onclick = e => { e.stopPropagation(); sw.classList.toggle('on'); };
+        tools.querySelector('.sw').onclick = e => { e.stopPropagation(); sw.classList.toggle('on'); sp.classList.remove('on'); };
       }
     }
     if (justAdded.has(x.id)) { wrap.classList.add('pop'); justAdded.delete(x.id); if (this.mode === 'edit') setTimeout(() => wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60); }
@@ -475,7 +543,7 @@ class Screen {
     if (id === this.id) return;
     if (isTab) this.hist = []; else this.hist.push(this.id);
     if (this.mode === 'edit') { state.cur = id; sel = null; save(); }
-    this.show(id); this.body.scrollTop = 0;
+    this.show(id); this.body.parentNode.scrollTop = 0;
     if (this.mode === 'edit') { renderScreens(); suggest(); }
   }
   follow(to) {
@@ -520,6 +588,48 @@ function resizeSec(id, d) {
   if (x.type === 'map' || x.type === 'image') x.h = clamp((x.h ?? (x.type === 'map' ? 2 : 1)) + d, 0, HEIGHTS.length - 1);
   else x.sz = +clamp((x.sz || 1) * (d > 0 ? 1.2 : 1 / 1.2), .6, 2.6).toFixed(2);
   editor.refresh(); save();
+}
+function setSize(id, w, h) {
+  const x = findSec(id); if (!x) return; checkpoint();
+  x.w = Math.max(w, MINW[x.type] || 1); x.ht = h; editor.refresh(); save(); markDid('size');
+}
+// Drag the corner of a box: every square across or row down changes its size.
+function resizeDrag(e, id, wrap, scr) {
+  e.preventDefault(); e.stopPropagation();
+  const x = findSec(id); if (!x) return; checkpoint();
+  const body = scr.body, colW = (body.clientWidth - 24) / 4, x0 = e.clientX, y0 = e.clientY, w0 = wOf(x), h0 = hOf(x), rowH = Math.max(70, wrap.offsetHeight / h0);
+  const mv = ev => { const w = clamp(w0 + Math.round((ev.clientX - x0) / colW), MINW[x.type] || 1, 4), h = clamp(h0 + Math.round((ev.clientY - y0) / rowH), 1, 3); if (w !== wOf(x) || h !== hOf(x)) { x.w = w; x.ht = h; scr.refresh(); } };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); save(); markDid('size'); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+// Drag a box by its name chip: it jumps into the spot under your finger.
+function moveDrag(e, id, wrap, scr) {
+  e.preventDefault(); e.stopPropagation();
+  const s = cur(); let moved = false; wrap.classList.add('dragging');
+  const mv = ev => {
+    const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#screen .sec');
+    if (!over || over.dataset.id === id) return;
+    const a = s.sections, from = a.findIndex(y => y.id === id), to = a.findIndex(y => y.id === over.dataset.id); if (from < 0 || to < 0) return;
+    if (!moved) { checkpoint(); moved = true; }
+    const [it] = a.splice(from, 1); a.splice(to, 0, it); scr.refresh();
+  };
+  const up = () => { wrap.classList.remove('dragging'); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (moved) { save(); markDid('size'); } };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+// Ready layouts: give every box on a page a size that makes a pattern.
+const LAYOUTS = { bigsmall: [[2, 2], [2, 1], [2, 1], [4, 1]], mosaic: [[2, 2], [2, 1], [1, 1], [1, 1], [1, 2], [3, 1], [2, 1], [2, 1], [4, 1]] };
+const LAYOUT_LIST = [['stack', '▤', 'Stack', 'Everything full width'], ['four', '▦', 'Four in a row', 'Small boxes side by side'], ['bigsmall', '◧', 'Big + small', 'One big box, small ones beside it'], ['mosaic', '▚', 'Mosaic', 'Mixed sizes, criss-cross'], ['dashboard', '▥', 'Dashboard', 'Lots of numbers at a glance'], ['gallery', '▩', 'Gallery', 'Two by two squares']];
+function applyLayout(s, preset) {
+  let k = 0; const BIG = new Set(['map', 'quiz', 'image', 'list', 'ask', 'check', 'poll']);
+  for (const x of s.sections) {
+    let w = 4, h = 1;
+    if (x.type === 'hero' || x.type === 'space') { x.w = 4; x.ht = 1; continue; }
+    if (preset === 'four') w = SMALL.has(x.type) || x.type === 'button' ? 1 : BIG.has(x.type) ? 4 : 2;
+    else if (preset === 'gallery') { w = 2; h = BIG.has(x.type) && (MINW[x.type] || 1) > 2 ? 1 : 2; }
+    else if (preset === 'dashboard') { if (BIG.has(x.type)) h = x.type === 'map' ? 2 : 1; else w = SMALL.has(x.type) ? 1 : 2; }
+    else if (LAYOUTS[preset]) [w, h] = LAYOUTS[preset][k++ % LAYOUTS[preset].length];
+    x.w = Math.max(w, MINW[x.type] || 1); x.ht = h;
+  }
 }
 $('screen').addEventListener('pointerdown', e => {
   editor.preSel = sel;
@@ -592,7 +702,9 @@ const routeIn = t => { const m = t.match(/\broute\s*([a-z]?\d+[a-z]?|[a-h] line)
 function defaults(type) {
   return {
     empty: {}, hero: { title: '', text: '', emoji: '' }, text: { text: '', sz: 1 }, map: { style: 'satellite', lat: 47.6145, lon: -122.333, zoom: 13, buses: false, busSize: 1, h: 2 },
-    list: { limit: 5 }, quiz: {}, card: { emoji: '✨', title: '', text: '' }, check: { title: 'My list', items: ['', ''] }, poll: { question: '', options: ['', ''] }, sticker: { emoji: '⭐', sz: 1 }, space: {}, timer: { secs: 30 }, score: { label: 'Score' }, stat: {}, button: { label: 'Next', to: null }, image: { src: '', h: 1 }
+    list: { limit: 5 }, quiz: {}, card: { emoji: '✨', title: '', text: '' }, check: { title: 'My list', items: ['', ''] }, poll: { question: '', options: ['', ''] }, sticker: { emoji: '⭐', sz: 1 }, space: {}, timer: { secs: 30 }, score: { label: 'Score' }, stat: {}, button: { label: 'Next', to: null }, image: { src: '', h: 1 },
+    rule: { title: 'Smart box', source: 'count', route: null, cases: [{ op: '>', value: 300, say: 'Lots of buses out!', emoji: '🚌', color: '#2a9d8f' }], otherwise: { say: 'Not many buses right now', emoji: '😴', color: '' } },
+    ask: { title: 'Ask me anything', prompt: 'Answer questions about this app in a fun, friendly way.', placeholder: 'Type a question…', button: 'Ask', emoji: '🤖' }
   }[type];
 }
 function bySec(t) {
@@ -609,8 +721,8 @@ function bySec(t) {
 function put(type, props = {}, convertSel) {
   const s = cur(), selX = s.sections.find(x => x.id === sel);
   let slot = selX && (selX.type === 'empty' || convertSel) ? selX : s.sections.find(x => x.type === 'empty');
-  if (slot) { const id = slot.id; for (const k of Object.keys(slot)) delete slot[k]; Object.assign(slot, { id, type }, defaults(type), props); }
-  else { slot = Object.assign({ id: uid(), type }, defaults(type), props); const k = selX ? s.sections.indexOf(selX) + 1 : s.sections.length; s.sections.splice(k, 0, slot); }
+  if (slot) { const id = slot.id, w = slot.w, ht = slot.ht; for (const k of Object.keys(slot)) delete slot[k]; Object.assign(slot, { id, type }, w ? { w, ht } : SMALL.has(type) ? { w: 2 } : {}, defaults(type), props); }
+  else { slot = Object.assign({ id: uid(), type }, SMALL.has(type) ? { w: 2 } : {}, defaults(type), props); const k = selX ? s.sections.indexOf(selX) + 1 : s.sections.length; s.sections.splice(k, 0, slot); }
   justAdded.add(slot.id); sel = slot.id; return slot;
 }
 function screenNamed(name) {
@@ -784,9 +896,9 @@ function interpretOne(raw) {
   sel = x.id; markDid(x.type); return cap(done.join(', ')) + '.';
 }
 
-function run(raw) {
+function run(raw, echo = true) {
   raw = raw.trim(); if (!raw) return;
-  say(raw, 'me');
+  if (echo) say(raw, 'me');
   if (/^(undo|undo that|go back a step)[.!]?$/i.test(raw)) { if (undo()) say('Undone. That last change is gone.'); suggest(); return; }
   checkpoint(); const before = undoStack[undoStack.length - 1];
   const parts = raw.split(/\s*(?:,?\s+and then\s+|,?\s+then\s+|;\s*|\.\s+|,?\s+and\s+(?=(?:add|make|show|put|change|turn|give|set|move|delete|remove|center|centre|zoom|only|rename|call)\b))/i).filter(Boolean);
@@ -799,8 +911,166 @@ function run(raw) {
     : 'I can\'t build that yet. Right now a box can be: a map with live Seattle buses, a list of buses near you, a guess-the-bus game, a timer, a score, a live bus count, text, a photo, or a button to another page. Which is closest?', 'bot miss');
   suggest();
 }
-function say(text, who = 'bot') { state.chat.push({ who, text }); if (state.chat.length > 80) state.chat.shift(); drawMsg({ who, text }); save(); }
-function drawMsg({ who, text }) { const d = document.createElement('div'); d.className = 'msg ' + who; d.textContent = text; $('msgs').append(d); $('msgs').scrollTop = $('msgs').scrollHeight; }
+function say(text, who = 'bot', extra) { const m = Object.assign({ who, text }, extra); state.chat.push(m); if (state.chat.length > 80) state.chat.shift(); drawMsg(m); save(); }
+// A helper message can carry buttons (Try it / Undo / Change it) or tap answers to a question. Only the newest one shows them.
+function drawMsg({ who, text, btns, choices }) {
+  const d = document.createElement('div'); d.className = 'msg ' + who; d.textContent = text;
+  if (btns || (choices && choices.length)) {
+    const row = document.createElement('div'); row.className = 'mBtns';
+    row.innerHTML = btns ? `<button type="button" class="go" data-a="try">▶ Try it</button><button type="button" data-a="undo">↶ Undo</button><button type="button" data-a="change">Change it</button>`
+      : choices.map(c => `<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+    row.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.c) return talk(b.dataset.c);
+      if (b.dataset.a === 'try') { openPanel('aiSide', false); startPreview(); }
+      if (b.dataset.a === 'undo') { if (undo()) { say('Undone. Tell me again in different words?'); suggest(); } }
+      if (b.dataset.a === 'change') { $('askInput').placeholder = 'What should I change?'; $('askInput').focus(); }
+    };
+    d.append(row);
+  }
+  $('msgs').append(d); $('msgs').scrollTop = $('msgs').scrollHeight; return d;
+}
+
+// ---------- The AI helper: plain words in, changes to the app out ----------
+const clip = (v, n) => String(v ?? '').slice(0, n);
+const AI = {
+  url: String(window.AI_URL || '').replace(/\/+$/, ''), off: false, left: null,
+  device: (() => { try { let d = localStorage.getItem('sb-device'); if (!d) { d = uid() + uid(); localStorage.setItem('sb-device', d); } return d; } catch { return 'anon'; } })(),
+  get on() { return !!this.url && !this.off; },
+  async post(path, body) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+    try {
+      const r = await fetch(this.url + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ device: this.device, ...body }), signal: ctl.signal });
+      let d = {}; try { d = await r.json(); } catch {}
+      if (!r.ok) throw Object.assign(new Error(d.error || 'http'), { code: d.error || 'http' });
+      if (typeof d.left === 'number') this.left = d.left;
+      return d;
+    } catch (e) { if (!e.code) e.code = 'offline'; throw e; } finally { clearTimeout(t); }
+  },
+  async ask(prompt, input) {
+    if (!this.url) return "This box needs the AI helper, which isn't switched on yet.";
+    try { return (await this.post('/ask', { prompt, input, appName: state ? state.name : '' })).answer; }
+    catch (e) { return e.code === 'limit' ? 'The AI is resting until tomorrow. Try again then!' : "I couldn't reach the AI right now. Try again in a minute."; }
+  },
+  status() {
+    $('honest').textContent = this.on ? "I'm an AI, so I can get things wrong. Every change I make can be undone." : "I'm a simple helper right now. Short words work best, like “add a timer”.";
+    $('aiLeft').textContent = this.on && this.left != null && this.left <= 10 ? `${this.left} AI turns left today` : '';
+    $('aiSide').classList.toggle('isAI', this.on);
+  }
+};
+// What the AI sees: the app without photos, each box with its size.
+function compactApp() {
+  const box = x => { const o = {}; for (const [k, v] of Object.entries(x)) { if (k === 'src') { if (v) o.photo = 'chosen'; continue; } if (k === 'w' || k === 'ht' || v === '' || v == null) continue; o[k] = v; } o.w = wOf(x); o.rows = hOf(x); return o; };
+  return { name: state.name, theme: state.theme, pal: state.pal || 'classic', currentPage: cur().id, selectedBox: sel || null, pages: state.screens.map(s => ({ id: s.id, title: s.title, boxes: s.sections.map(box) })) };
+}
+const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'cases', 'otherwise'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], empty: [] };
+const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : (COLORS[String(v || '').toLowerCase()] || '');
+const looks = o => o && typeof o === 'object' ? { say: clip(o.say, 60), emoji: clip(o.emoji, 8), color: hex(o.color) } : null;
+// Only known settings get through, each checked and kept in range.
+function cleanProps(type, p, ref) {
+  const out = {};
+  for (const k of PROPKEYS[type] || []) {
+    if (!(k in p)) continue; let v = p[k];
+    if (k === 'color' || k === 'busColor') v = hex(v) || null;
+    else if (k === 'sz' || k === 'busSize') v = clamp(+v || 1, .6, 2.6);
+    else if (k === 'secs') v = clamp(Math.round(+v || 30), 1, 5999);
+    else if (k === 'limit') v = clamp(Math.round(+v || 5), 1, 10);
+    else if (k === 'step') v = clamp(Math.round(+v || 1), 1, 100);
+    else if (k === 'zoom') v = clamp(+v || 13, 10, 19);
+    else if (k === 'lat') v = clamp(+v || 47.6145, 47.2, 47.95);
+    else if (k === 'lon') v = clamp(+v || -122.333, -122.6, -121.8);
+    else if (k === 'h') v = clamp(Math.round(+v || 0), 0, 4);
+    else if (k === 'buses') v = !!v;
+    else if (k === 'style') v = MAPSTYLE[v] ? v : 'satellite';
+    else if (k === 'align') v = v === 'center' ? 'center' : '';
+    else if (k === 'items' || k === 'options') v = (Array.isArray(v) ? v : []).slice(0, 12).map(t => clip(t, 80));
+    else if (k === 'to') v = v === 'back' ? 'back' : ref[v] || (scrById(v) ? v : (state.screens.find(q => q.title.toLowerCase() === String(v).toLowerCase()) || {}).id || null);
+    else if (k === 'source') v = ['late', 'count', 'distance', 'hour', 'score', 'timer'].includes(v) ? v : 'count';
+    else if (k === 'cases') v = (Array.isArray(v) ? v : []).slice(0, 6).map(c => ({ op: ['>', '>=', '<', '<=', '='].includes(c && c.op) ? c.op : '>', value: +(c && c.value) || 0, ...looks(c) }));
+    else if (k === 'otherwise') v = looks(v);
+    else if (k === 'route') v = v ? clip(v, 12) : null;
+    else v = clip(v, k === 'prompt' ? 600 : k === 'text' ? 500 : 120);
+    out[k] = v;
+  }
+  return out;
+}
+function applyOps(ops) {
+  checkpoint(); const before = undoStack[undoStack.length - 1], ref = {};
+  const parse = t => { if (!t) return {}; try { const o = JSON.parse(t); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const pageOf = p => p ? scrById(ref[p] || p) || state.screens.find(q => q.title.toLowerCase() === String(p).toLowerCase()) || null : cur();
+  const boxOf = id => id ? findSec(ref[id] || id) : null;
+  const where = id => state.screens.find(q => q.sections.some(y => y.id === id));
+  const size = (x, o) => { if (o.w) x.w = clamp(Math.round(o.w), MINW[x.type] || 1, 4); if (o.h) x.ht = clamp(Math.round(o.h), 1, 3); };
+  let goTo = null, tryIt = false, themed = false;
+  for (const o of ops) {
+    try {
+      if (o.op === 'add' && TYPES[o.type]) {
+        const pg = pageOf(o.page) || cur(), a = pg.sections, x = mkSec(o.type, cleanProps(o.type, parse(o.props), ref)); size(x, o);
+        const into = boxOf(o.into), after = o.after === 'start' ? 'start' : boxOf(o.after), selX = pg === cur() ? a.find(y => y.id === sel) : null;
+        if (into && into.type === 'empty' && a.includes(into)) { if (!o.w && into.w) x.w = Math.max(into.w, MINW[x.type] || 1); a.splice(a.indexOf(into), 1, x); }
+        else if (after === 'start') a.unshift(x);
+        else if (after && a.includes(after)) a.splice(a.indexOf(after) + 1, 0, x);
+        else if (selX && selX.type === 'empty') a.splice(a.indexOf(selX), 1, x);
+        else if (selX) a.splice(a.indexOf(selX) + 1, 0, x);
+        else { const e = a.find(y => y.type === 'empty'); if (e && o.type !== 'empty') a.splice(a.indexOf(e), 1, x); else a.push(x); }
+        if (o.id) ref[o.id] = x.id; justAdded.add(x.id); glow.add(x.id); if (pg === cur()) sel = x.id;
+      } else if (o.op === 'change') {
+        const x = boxOf(o.id); if (!x) continue;
+        Object.assign(x, cleanProps(x.type, parse(o.props), ref)); size(x, o); glow.add(x.id);
+      } else if (o.op === 'remove') {
+        const x = boxOf(o.id), pg = x && where(x.id); if (pg) { pg.sections = pg.sections.filter(y => y !== x); if (sel === x.id) sel = null; }
+      } else if (o.op === 'move') {
+        const x = boxOf(o.id), pg = x && where(x.id); if (!pg) continue;
+        pg.sections = pg.sections.filter(y => y !== x); const after = boxOf(o.after);
+        if (o.after === 'start' || !after || !pg.sections.includes(after)) pg.sections.unshift(x); else pg.sections.splice(pg.sections.indexOf(after) + 1, 0, x);
+        glow.add(x.id);
+      } else if (o.op === 'addPage') {
+        const ns = addScreen(clip(o.name, 30) || undefined); ref[o.id || o.name] = ns.id; if (o.name) ref[o.name] = ns.id;
+      } else if (o.op === 'renamePage') { const pg = pageOf(o.page); if (pg && o.name) pg.title = cap(clip(o.name, 30)); }
+      else if (o.op === 'removePage') {
+        const pg = pageOf(o.page); if (!pg || pg === home()) continue;
+        state.screens = state.screens.filter(q => q !== pg); for (const q of state.screens) for (const y of q.sections) if (y.to === pg.id) y.to = null;
+        if (state.cur === pg.id) state.cur = home().id;
+      } else if (o.op === 'goPage') { const pg = pageOf(o.page); if (pg) goTo = pg.id; }
+      else if (o.op === 'look') { if (['serious', 'goofy'].includes(o.theme) && o.theme !== state.theme) { state.theme = o.theme; themed = true; } if (PALS[o.pal]) state.pal = o.pal; }
+      else if (o.op === 'name' && o.name) { state.name = clip(o.name, 30); const h = home().sections.find(y => y.type === 'hero'); if (h) h.title = state.name; }
+      else if (o.op === 'layout' && o.preset) { const pg = pageOf(o.page); if (pg) applyLayout(pg, o.preset); }
+      else if (o.op === 'try') tryIt = true;
+    } catch (err) { console.warn('Skipped a change', o, err); }
+  }
+  if (goTo && goTo !== state.cur) { editor.hist = []; state.cur = goTo; sel = null; }
+  const changed = JSON.stringify(state) !== before;
+  if (!changed) undoStack.pop();
+  if (themed) editor.reset();
+  render(); save(); checkEmpty(); suggest();
+  if (changed) markDid('ai');
+  if (tryIt) setTimeout(() => { openPanel('aiSide', false); startPreview(); }, 700);
+  return changed || tryIt;
+}
+let busy = false;
+// Every typed request comes here: the AI when it is on, the simple word helper when it is not.
+async function talk(raw) {
+  raw = String(raw || '').trim(); if (!raw || busy) return;
+  $('askInput').placeholder = 'Tell me your idea, in any words';
+  if (!AI.on || /^(undo|undo that|go back a step|try it|test it|preview)[.!]?$/i.test(raw)) return run(raw);
+  say(raw, 'me'); busy = true;
+  const wait = drawMsg({ who: 'bot wait', text: 'Building…' });
+  $('phoneFrame').classList.add('building'); $('ask').classList.add('busy');
+  const done = () => { wait.remove(); busy = false; $('phoneFrame').classList.remove('building'); $('ask').classList.remove('busy'); AI.status(); };
+  try {
+    const d = await AI.post('/build', { message: raw, app: compactApp(), history: state.chat.slice(-7, -1).map(m => ({ who: m.who.split(' ')[0], text: m.text })) });
+    done();
+    if (d.question && !(d.ops && d.ops.length)) return say(d.question, 'bot', { choices: d.choices || [] });
+    const changed = applyOps(d.ops || []);
+    say(d.reply || (changed ? 'Done!' : "Hmm, I'm not sure what to change. Try saying it another way."), 'bot', changed ? { btns: true } : null);
+  } catch (e) {
+    done();
+    if (e.code === 'limit') { AI.left = 0; say('Your AI helper is resting until tomorrow. I can still add things with simple words, and every toolbar tool works.', 'bot miss'); }
+    else if (e.code === 'not_set_up') { AI.off = true; AI.status(); }
+    else say("I'm using my simple helper right now, so try short words like “add a timer”.", 'bot miss');
+    run(raw, false);
+  }
+}
 function suggest() {
   const s = cur(), x = s.sections.find(y => y.id === sel), has = t => s.sections.some(y => y.type === t), goofy = state.theme === 'goofy';
   let c;
@@ -819,7 +1089,22 @@ function suggest() {
   $('chips').querySelectorAll('.chip').forEach(ch => ch.onclick = () => ch.textContent === 'Try it' ? (say('Try it', 'me'), startPreview()) : run(ch.textContent));
 }
 
-$('ask').addEventListener('submit', e => { e.preventDefault(); const v = $('askInput').value; $('askInput').value = ''; run(v); if (coarse) $('askInput').blur(); });
+$('ask').addEventListener('submit', e => { e.preventDefault(); if (busy) return; const v = $('askInput').value; $('askInput').value = ''; talk(v); if (coarse) $('askInput').blur(); });
+// Talk instead of typing, where the browser can listen.
+{
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    $('micBtn').hidden = false; let rec = null;
+    $('micBtn').onclick = () => {
+      if (rec) { rec.stop(); return; }
+      rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true;
+      rec.onresult = e => { $('askInput').value = [...e.results].map(r => r[0].transcript).join(' '); if (e.results[e.results.length - 1].isFinal) { rec.stop(); $('ask').requestSubmit(); } };
+      rec.onend = () => { rec = null; $('micBtn').classList.remove('on'); };
+      rec.onerror = () => toast("I couldn't hear you. You can type instead.");
+      $('micBtn').classList.add('on'); rec.start();
+    };
+  }
+}
 $('bUndo').onclick = () => { if (undo()) toast('Undone.'); };
 $('projName').addEventListener('input', () => { state.name = $('projName').value; save(); });
 
@@ -886,10 +1171,19 @@ const TOOLS = [
     { e: '🙋', l: 'About me page', d: 'A ready page + button', page: 'about' },
     { e: '🗳️', l: 'Vote page', d: 'A ready page + button', page: 'vote' },
     { e: '💡', l: 'Facts page', d: 'A ready page + button', page: 'facts' }] },
-  { e: '📐', l: 'Layout', items: [
+  { e: '🧠', l: 'Smart', items: [
+    { e: '🏃', l: 'Late alarm', d: 'Says RUN when your bus is late', t: 'rule', p: { title: 'Is my bus late?', source: 'late', route: '8', cases: [{ op: '>', value: 3, say: 'RUN! Your bus is late', emoji: '🏃', color: '#e5383b' }], otherwise: { say: 'Walk, you have time', emoji: '😎', color: '#2a9d8f' } } },
+    { e: '📍', l: 'Bus is close', d: 'Tells you when a bus is near', t: 'rule', p: { title: 'Bus nearby?', source: 'distance', route: null, cases: [{ op: '<', value: 300, say: 'A bus is super close!', emoji: '🚌', color: '#2a9d8f' }], otherwise: { say: 'No bus close yet', emoji: '🔭', color: '' } } },
+    { e: '🚦', l: 'Busy meter', d: 'How busy the buses are now', t: 'rule', p: { title: 'How busy?', source: 'count', cases: [{ op: '>', value: 350, say: 'Super busy!', emoji: '🔥', color: '#fb8500' }, { op: '>', value: 150, say: 'Pretty busy', emoji: '🚌', color: '#2f5bea' }], otherwise: { say: 'Quiet right now', emoji: '😴', color: '#8d99ae' } } },
+    { e: '🌙', l: 'Morning or night', d: 'Changes with the time of day', t: 'rule', w: 2, p: { title: 'Time of day', source: 'hour', cases: [{ op: '<', value: 12, say: 'Good morning!', emoji: '🌅', color: '#ffd23f' }, { op: '<', value: 18, say: 'Good afternoon!', emoji: '☀️', color: '#fb8500' }], otherwise: { say: 'Good night!', emoji: '🌙', color: '#1d2a44' } } },
+    { e: '🎉', l: 'Score cheer', d: 'Cheers when the score is high', t: 'rule', w: 2, p: { title: 'Cheer', source: 'score', cases: [{ op: '>=', value: 10, say: 'You are a star!', emoji: '🌟', color: '#7b2cbf' }, { op: '>=', value: 5, say: 'Keep going!', emoji: '💪', color: '#2f5bea' }], otherwise: { say: 'Get some points!', emoji: '🎯', color: '' } } },
+    { e: '🤖', l: 'Ask AI box', d: 'People type, the AI answers', t: 'ask' },
+    { e: '🍎', l: 'Healthy food checker', d: 'Type a food, AI says if it is healthy', t: 'ask', p: { title: 'Is it healthy?', emoji: '🍎', prompt: 'The person names a food. Say if it is an everyday food or a sometimes treat, in one friendly sentence, and give one fun fact about it.', placeholder: 'Type a food…', button: 'Check' } },
+    { e: '📖', l: 'Story helper', d: 'AI adds the next part of a story', t: 'ask', p: { title: 'Story maker', emoji: '📖', prompt: 'The person writes the start of a story. Continue it with 2 or 3 short, fun, kind sentences for kids, and end with a question about what happens next.', placeholder: 'Once upon a time…', button: 'Keep going' } }] },
+  { e: '📐', l: 'Layout', layout: true, items: [
     { e: '⬜', l: 'Empty box', d: 'Fill it in later', t: 'empty' },
     { e: '➖', l: 'Space', d: 'A gap between things', t: 'space' }] },
-  { e: '🧩', l: 'Templates', tpl: true }
+  { e: '🎨', l: 'Look', look: true }
 ];
 const PAGE_TPLS = {
   results: { title: 'Results', btn: 'See results', secs: [{ type: 'sticker', emoji: '🏆' }, { type: 'text', text: 'Great job!', sz: 1.6, align: 'center' }, { type: 'score', label: 'Final score' }] },
@@ -899,7 +1193,7 @@ const PAGE_TPLS = {
   vote: { title: 'Vote', btn: 'Vote now', secs: [{ type: 'poll', question: 'What do you think?', options: ['', '', ''] }] },
   facts: { title: 'Facts', btn: 'Fun facts', secs: [{ type: 'card', emoji: '🌍', title: 'Fact 1', text: '' }, { type: 'card', emoji: '🚀', title: 'Fact 2', text: '' }, { type: 'card', emoji: '🐙', title: 'Fact 3', text: '' }] }
 };
-const mkSec = (type, p = {}) => type === 'empty' ? emptySec() : Object.assign({ id: uid(), type }, defaults(type), JSON.parse(JSON.stringify(p)));
+const mkSec = (type, p = {}) => type === 'empty' ? emptySec() : Object.assign({ id: uid(), type }, SMALL.has(type) ? { w: 2 } : {}, defaults(type), JSON.parse(JSON.stringify(p)));
 // A new box fills the empty box you picked, goes under the box you picked, or else fills the first empty box (or goes at the bottom).
 function placeSec(box) {
   const a = cur().sections, x = a.find(y => y.id === sel);
@@ -919,7 +1213,7 @@ function useTool(it) {
   } else if (it.newPage) {
     const ns = addScreen(); placeSec(mkSec('button', { label: 'Next', to: ns.id }));
     msg = `Added a button that opens “${ns.title}”. Tap the button's words to rename it.`;
-  } else { placeSec(mkSec(it.t, it.p)); msg = `Added: ${it.l}. ${TAP} it to change it.`; }
+  } else { const b = mkSec(it.t, it.p); if (it.w) b.w = it.w; placeSec(b); msg = `Added: ${it.l}. ${TAP} it to change it.`; }
   render(); save(); checkEmpty(); suggest(); markDid('add'); markDid(it.t || 'button');
   toast(msg); closeTray();
 }
@@ -930,13 +1224,19 @@ function renderTools() {
 }
 function openTray(k) {
   trayOpen = k; renderTools(); const g = TOOLS[k], tr = $('tTray');
-  if (g.tpl) {
-    tr.innerHTML = `<p class="tHint">Start a new app from a template. This app stays saved under “Keep building”.</p><div class="tGrid tpl">${TPLS.map(t => `<button type="button" class="tItem" data-id="${t.id}"><span class="e">${t.e}</span><span><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></span></button>`).join('')}</div>`;
-    tr.querySelectorAll('.tItem').forEach(b => b.onclick = () => { save(true); closeTray(); editor.reset(); fromTemplate(TPLS.find(t => t.id === b.dataset.id)); });
+  if (g.look) {
+    tr.innerHTML = `<p class="tHint">Style</p><div class="styleRow">${[['serious', '🧭', 'Calm'], ['goofy', '🎮', 'Bouncy']].map(([k, e, l]) => `<button type="button" data-k="${k}" aria-pressed="${state.theme === k}"><span class="e">${e}</span>${l}</button>`).join('')}</div>
+      <p class="tHint">Colours</p><div class="palRow">${Object.entries(PALS).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${(state.pal || 'classic') === k}"><span class="sw">${p.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${p.name}</button>`).join('')}</div>`;
+    tr.querySelectorAll('.styleRow button').forEach(b => b.onclick = () => { checkpoint(); state.theme = b.dataset.k; editor.reset(); render(); save(); markDid('look'); openTray(k); });
+    tr.querySelectorAll('.palRow button').forEach(b => b.onclick = () => { checkpoint(); state.pal = b.dataset.k; editor.refresh(); save(); markDid('look'); openTray(k); });
   } else {
     const x = cur().sections.find(y => y.id === sel);
     tr.innerHTML = `<p class="tHint">${x ? (x.type === 'empty' ? 'Tap a tool to fill the empty box you picked.' : `Tap a tool to put it under the ${NAME[x.type].toLowerCase()} you picked.`) : 'Tap a tool to put it in your app.'}</p><div class="tGrid">${g.items.map((it, j) => `<button type="button" class="tItem" data-j="${j}"><span class="e">${it.e}</span><span><b>${esc(it.l)}</b><small>${esc(it.d)}</small></span></button>`).join('')}</div>`;
     tr.querySelectorAll('.tItem').forEach(b => b.onclick = () => useTool(g.items[+b.dataset.j]));
+    if (g.layout) {
+      tr.insertAdjacentHTML('afterbegin', `<p class="tHint">Pick a layout for this page. Your boxes move into the new pattern. To size one box, tap it and press ▦, or drag its corner.</p><div class="tGrid lays">${LAYOUT_LIST.map(([id, e, l, d]) => `<button type="button" class="tItem" data-lay="${id}"><span class="e lay">${e}</span><span><b>${l}</b><small>${d}</small></span></button>`).join('')}</div><p class="tHint" style="margin-top:12px">Add a box</p>`);
+      tr.querySelectorAll('[data-lay]').forEach(b => b.onclick = () => { checkpoint(); applyLayout(cur(), b.dataset.lay); editor.refresh(); save(); markDid('size'); toast(`Layout: ${b.querySelector('b').textContent}.`); closeTray(); });
+    }
   }
   tr.hidden = false;
   const btn = $('tBar').querySelector(`[data-k="${k}"]`); if (btn) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -945,25 +1245,20 @@ function closeTray() { trayOpen = null; $('tTray').hidden = true; renderTools();
 document.addEventListener('pointerdown', e => { if (trayOpen != null && !e.target.closest('#tools')) closeTray(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && trayOpen != null) closeTray(); });
 renderTools();
-function renderLook() {
-  $('styleRow').innerHTML = [['serious', '🧭', 'Calm'], ['goofy', '🎮', 'Bouncy']].map(([k, e, l]) => `<button type="button" data-k="${k}" aria-pressed="${state.theme === k}"><span class="e">${e}</span>${l}</button>`).join('');
-  $('palRow').innerHTML = Object.entries(PALS).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${(state.pal || 'classic') === k}"><span class="sw">${p.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${p.name}</button>`).join('');
-  $('styleRow').querySelectorAll('button').forEach(b => b.onclick = () => { checkpoint(); state.theme = b.dataset.k; editor.reset(); render(); renderLook(); save(); markDid('look'); });
-  $('palRow').querySelectorAll('button').forEach(b => b.onclick = () => { checkpoint(); state.pal = b.dataset.k; editor.refresh(); renderLook(); save(); markDid('look'); });
+// ---------- Side panels: AI helper (left) and templates (right). On phones they slide up from the bottom. ----------
+function openPanel(id, on) {
+  for (const p of ['aiSide', 'tplSide']) $(p).classList.toggle('open', p === id ? on : false);
+  if (id === 'aiSide' && on) setTimeout(() => { $('msgs').scrollTop = $('msgs').scrollHeight; if (!coarse) $('askInput').focus(); }, 50);
 }
-let tab = 'help';
-function setTab(t) {
-  const same = t === tab && $('app').querySelector('.side').classList.contains('open');
-  tab = t;
-  document.querySelectorAll('.sTab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-  document.querySelectorAll('.panel').forEach(p => p.hidden = p.dataset.panel !== t);
-  if (t === 'look') renderLook();
-  if (t === 'help') setTimeout(() => { $('msgs').scrollTop = $('msgs').scrollHeight; }, 0);
-  openSide(innerWidth > 900 || !same);
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPanel(b.dataset.open, !$(b.dataset.open).classList.contains('open')));
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => openPanel(b.dataset.close, false));
+function renderTemplates() {
+  $('tplList').innerHTML = `<p class="tHint">Start a new app. Your app stays saved under “Keep building”.</p><div class="tpls side">${TPLS.map(t => `<button class="tpl" type="button" data-id="${t.id}">${tplMini(t)}<b>${t.e} ${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>
+    <p class="tHint" style="margin-top:16px">Ready pages: add a page to this app</p><div class="tGrid pages">${Object.entries(PAGE_TPLS).map(([k, p]) => `<button type="button" class="tItem" data-page="${k}"><span class="e">${{ results: '🏆', game: '🎮', map: '🗺️', about: '🙋', vote: '🗳️', facts: '💡' }[k]}</span><span><b>${esc(p.title)} page</b><small>A page + a button to it</small></span></button>`).join('')}</div>`;
+  $('tplList').querySelectorAll('.tpl').forEach(b => b.onclick = () => { save(true); openPanel('tplSide', false); editor.reset(); fromTemplate(TPLS.find(t => t.id === b.dataset.id)); });
+  $('tplList').querySelectorAll('[data-page]').forEach(b => b.onclick = () => { useTool({ page: b.dataset.page }); openPanel('tplSide', false); });
 }
-function openSide(on) { document.querySelector('.side').classList.toggle('open', on); }
-document.querySelectorAll('.sTab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
-function renderBadge() { const n = state.steps ? state.steps.filter(s => !s.done).length : 0; $('helpBadge').hidden = !n; $('helpBadge').textContent = n; }
+function renderBadge() {}
 
 // ---------- Share: the whole app goes into the link, so any phone can open it ----------
 const b64u = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -1167,7 +1462,7 @@ function build() {
   justAdded.clear();
   state.steps = [{ k: 'name', text: 'Name your app', done: true }]
     .concat(feats.map(f => ({ k: f.k, text: f.step, done: false })))
-    .concat([{ k: 'empty', text: 'Tap the empty box at the bottom and pick something new.', done: false }, { k: 'look', text: 'Tap 🎨 Look and pick colours you like.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }, { k: 'share', text: 'Press Share so your class can open it.', done: false }]);
+    .concat([{ k: 'empty', text: 'Tap the empty box at the bottom and pick something new.', done: false }, { k: 'look', text: 'Tap 🎨 Look on the toolbar and pick colours you like.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }, { k: 'share', text: 'Press Share so your class can open it.', done: false }]);
   openEditor('help');
   say(`Here is ${name}! ${W.emoji} I put in ${feats.map(f => f.label.toLowerCase()).join(', ')}. They already work. Try them!`);
   say(`Follow the steps above, one at a time. You can also type to me, like “make the buses bigger” or “add a timer”.`);
@@ -1177,9 +1472,8 @@ function openEditor(t) {
   $('start').hidden = true; $('app').hidden = false; sel = null; undoStack = [];
   state.chat = state.chat || [];
   editor.reset(); editor.hist = []; $('msgs').innerHTML = ''; state.chat.forEach(drawMsg);
-  render(); renderSteps(); renderBadge(); suggest(); save();
-  tab = null; setTab(t || (state.steps && state.steps.some(s => !s.done) ? 'help' : (innerWidth > 900 ? 'help' : 'look')));
-  if (innerWidth <= 900 && t !== 'help') openSide(false);
+  render(); renderSteps(); renderBadge(); suggest(); save(); renderTemplates(); AI.status();
+  openPanel('aiSide', innerWidth <= 900 ? t === 'help' : false);
 }
 $('bHome').onclick = () => { save(true); editor.reset(); $('app').hidden = true; $('start').hidden = false; W.step = -1; wiz(); };
 if (location.hash.startsWith('#app=')) openShared(location.hash.slice(5)).then(ok => { if (!ok) wiz(); }); else wiz();

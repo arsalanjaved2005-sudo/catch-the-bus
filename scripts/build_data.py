@@ -93,6 +93,13 @@ def main():
             nxt.append([s["stop_name"], round(float(s["stop_lat"]), 5), round(float(s["stop_lon"]), 5)])
         if not nxt:
             continue
+        late = None  # minutes behind schedule at the next stop (negative = early), when Metro reports it
+        for u in upcoming.get(v.trip.trip_id, []):
+            if u.stop_sequence >= seq:
+                ev = u.arrival if u.HasField("arrival") else (u.departure if u.HasField("departure") else None)
+                if ev is not None and ev.HasField("delay"):
+                    late = round(ev.delay / 60)
+                break
         far = nxt[min(len(nxt) - 1, 2)]
         heading = bearing(lat, lon, far[1], far[2]) if (far[1], far[2]) != (round(lat, 5), round(lon, 5)) else None
         buses.append({
@@ -105,6 +112,7 @@ def main():
             "heading": None if heading is None else round(heading),
             "dir": None if heading is None else compass(heading),
             "stops": nxt,
+            "late": late,
             "seen": v.timestamp or now,
         })
 
