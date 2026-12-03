@@ -450,3 +450,81 @@ button svg{width:18px;height:18px;flex:none}
 .tpl b{font-size:15px}
 .tpl span{font-weight:400;color:var(--dim);font-size:12.5px;line-height:1.3}
 .secTools{font:600 13px/1 Inter,sans-serif}.secTools .sw{font-size:15px}.swatches{font-size:14px;line-height:1}
+
+/* ---------- Ready-made world games (games.js) ---------- */
+.tplCat{margin:18px 0 8px;font:800 13px "Inter Tight",Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.tTray .tplCat{margin:10px 0 6px}
+.tTray .tplCat:first-of-type{margin-top:0}
+.gHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px 6px;font-weight:700}
+.gHead small{color:var(--sDim);font-weight:600;font-size:12.5px;text-align:right}
+.gMap{position:relative;height:240px}
+.gMap.tall{height:300px}
+.gBody{padding:10px 0 2px}
+.gAsk{margin:0 14px 10px;font-size:14.5px;line-height:1.4;color:var(--sDim)}
+.gAsk b{color:var(--sInk)}
+.gAskBig{padding:0 14px 8px;font:700 19px/1.25 "Inter Tight",Inter,sans-serif}
+.gAskBig:empty{display:none}
+.t-goofy .gAskBig{font-family:Fredoka,sans-serif}
+.gNote{margin:2px 14px 12px;font-size:11.5px;color:var(--sDim);opacity:.85}
+.gTip{position:absolute;left:10px;right:10px;bottom:10px;z-index:500;background:rgba(15,20,18,.85);color:#fff;border-radius:12px;padding:7px 10px;font:600 13px Inter,sans-serif;text-align:center;pointer-events:none}
+.gTip[hidden]{display:none}
+.gPin{line-height:1;text-align:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.flag{font-size:1.25em;vertical-align:-.1em}
+.gResult{margin:0 14px 12px;padding:12px;border-radius:14px;background:var(--sBg);border:2px solid var(--cLine);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.gResult.left{align-items:flex-start;text-align:left}
+.gResult b{font-size:16px}
+.gResult span{color:var(--sDim);font-size:13.5px}
+.gResult p{margin:4px 0 0;font-size:14px;line-height:1.4}
+.gResult .fact{color:var(--sDim)}
+.gResult .stars{font-size:26px;letter-spacing:2px}
+.qNext:disabled{opacity:.45}
+.qNext.soft{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+.t-goofy .qNext{border:2.5px solid #1c1b19;font-family:Fredoka,sans-serif;font-weight:600;font-size:16px}
+.t-goofy .qNext.soft{border-color:#1c1b19;color:#1c1b19;background:#fff}
+.opts.small button{font-size:15px;font-weight:700;min-height:46px;padding:4px 8px;line-height:1.2}
+.opts.stack{grid-template-columns:1fr}
+.opts button:disabled{opacity:.75}
+.clueList{list-style:none;margin:0 14px 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.clueList li{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:12px;background:var(--sBg);border:1.5px solid var(--cLine);font-size:14.5px;line-height:1.35;animation:rise .3s}
+.clueList .e{font-size:18px;line-height:1.1}
+.chipRow{display:flex;flex-wrap:wrap;gap:6px;margin:0 14px 12px}
+.chipRow button{min-height:36px;padding:0 12px;border-radius:99px;background:var(--sBg);border:2px solid var(--cLine);font-size:13.5px;font-weight:600;color:var(--sInk)}
+.chipRow button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.t-goofy .chipRow button{border-color:#1c1b19}
+.tBar2{position:absolute;left:0;right:0;top:0;height:6px;z-index:500;background:rgba(0,0,0,.25)}
+.tBar2 i{display:block;height:100%;background:#ffd23f;transform-origin:left;transform:scaleX(0);transition:transform .1s linear}
+.gRows{display:flex;flex-direction:column;gap:6px;margin:0 14px 10px}
+.gRows:empty{display:none}
+.gRow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:8px 11px;border-radius:12px;background:var(--sBg);border:1.5px solid var(--cLine);font-size:14px}
+.gRow .dist{color:var(--sDim);font-weight:600;font-size:13px;text-align:right}
+.gRow b{grid-column:1/-1;font-size:13px}
+.gRow.hit{background:#3ddc97;border-color:#1f9e68;color:#0b2a1c}
+.gGuess{display:flex;gap:8px;margin:0 14px 14px}
+.gGuess input{flex:1;min-width:0;min-height:46px;border-radius:12px;border:2px solid var(--cLine);padding:0 12px;font:500 16px Inter,sans-serif;background:var(--card);color:var(--sInk)}
+.gGuess button{min-height:46px;border-radius:12px;padding:0 16px}
+.hcPair{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin:0 14px 12px}
+.hcPair .vs{font-weight:800;color:var(--sDim)}
+.hcCard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:16px;background:var(--sBg);border:2px solid var(--cLine);text-align:center;min-height:132px;justify-content:center}
+.hcCard .flag{font-size:28px}
+.hcCard b{font-size:15px;line-height:1.2}
+.hcCard .t{font:800 30px "Inter Tight",Inter,sans-serif}
+.t-goofy .hcCard .t{font-family:Fredoka,sans-serif}
+.hcCard .w{font-size:12px;color:var(--sDim)}
+.hcCard.hide .t{color:var(--accent)}
+.t-goofy .hcCard{border-color:#1c1b19}
+.gStats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 14px 0}
+.gStats div{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 4px;border-radius:12px;background:var(--sBg);border:1.5px solid var(--cLine)}
+.gStats b{font:800 17px/1.2 "Inter Tight",Inter,sans-serif}
+.gStats span{font-size:11px;color:var(--sDim)}
+.airBig{display:flex;align-items:center;gap:14px;margin:0 14px 10px;padding:14px;border-radius:18px;background:var(--aq);color:#111}
+.airBig .face{font-size:52px;line-height:1}
+.airBig b{display:block;font:800 24px/1.1 "Inter Tight",Inter,sans-serif}
+.airBig small{font-size:13px;opacity:.85}
+.aqBar{position:relative;height:10px;margin:0 14px 4px;border-radius:99px;background:linear-gradient(90deg,#3ddc97 0 16%,#ffd23f 16% 33%,#fb8500 33% 50%,#e5383b 50% 66%,#7b2cbf 66% 100%)}
+.aqBar i{position:absolute;top:-4px;width:6px;height:18px;margin-left:-3px;border-radius:3px;background:#111;border:2px solid #fff}
+.aqScale{display:flex;justify-content:space-between;margin:0 14px 10px;font-size:11px;color:var(--sDim)}
+.tipList{margin:0 14px 10px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.tipList li{padding:8px 11px;border-radius:12px;background:var(--sBg);border:1.5px solid var(--cLine);font-size:14px}
+.why{margin:0 14px 4px;font-size:14px}
+.why summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.why p{margin:6px 0 0;line-height:1.45;color:var(--sDim)}
