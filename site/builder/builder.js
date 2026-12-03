@@ -102,7 +102,7 @@ const busIcon = (bus, x, on) => {
 };
 
 // ---------- Colour themes ----------
-const PALVARS = ['--accent', '--sBg', '--card', '--sInk', '--sDim', '--hBg', '--hInk', '--cLine'];
+const PALVARS = ['--accent', '--aInk', '--sBg', '--gbg', '--card', '--sInk', '--sDim', '--hBg', '--hInk', '--cLine'];
 const PALS = {
   classic: { name: 'Classic', sw: ['#2f5bea', '#ff5d8f', '#ffd166'] },
   ocean: { name: 'Ocean', sw: ['#0077b6', '#90e0ef', '#eaf6fb'], '--accent': '#0077b6', '--sBg': '#eaf6fb', '--hBg': '#0077b6', '--hInk': '#fff' },
@@ -111,6 +111,40 @@ const PALS = {
   sunset: { name: 'Sunset', sw: ['#f77f00', '#ffba08', '#fff3e6'], '--accent': '#e85d04', '--sBg': '#fff3e6', '--hBg': '#f77f00', '--hInk': '#fff' },
   night: { name: 'Night', sw: ['#10131c', '#8b5cf6', '#1b2030'], '--accent': '#8b5cf6', '--sBg': '#10131c', '--card': '#1b2030', '--sInk': '#f1f3f8', '--sDim': '#a3abc2', '--hBg': '#1b2030', '--hInk': '#fff', '--cLine': '#2c3347' }
 };
+// Looks (styles). Calm and Bouncy use the colours above; Pulse, Bright and Glass have their own colour sets (see looks.css).
+const LOOKS = [['serious', '🧭', 'Calm'], ['goofy', '🎮', 'Bouncy'], ['pulse', '🖤', 'Pulse'], ['bright', '🎨', 'Bright'], ['glass', '🫧', 'Glass']];
+const DARK = '#0b0d12';
+const LOOK_PALS = {
+  // Pulse: dark mode, one calm accent colour
+  pulse: {
+    mono: { name: 'Mono', sw: [DARK, '#e8ebf2', '#5b6375'], '--accent': '#e8ebf2', '--aInk': DARK },
+    mint: { name: 'Mint', sw: [DARK, '#3ddc97', '#1b2a24'], '--accent': '#3ddc97', '--aInk': DARK },
+    ice: { name: 'Ice', sw: [DARK, '#5ac8fa', '#17242e'], '--accent': '#5ac8fa', '--aInk': DARK },
+    violet: { name: 'Violet', sw: [DARK, '#a99bff', '#211d33'], '--accent': '#a99bff', '--aInk': DARK },
+    ember: { name: 'Ember', sw: [DARK, '#ff8a5b', '#2e1d16'], '--accent': '#ff8a5b', '--aInk': DARK },
+    lime: { name: 'Lime', sw: [DARK, '#c6f432', '#252c12'], '--accent': '#c6f432', '--aInk': DARK },
+    gold: { name: 'Gold', sw: [DARK, '#f2c94c', '#2b2614'], '--accent': '#f2c94c', '--aInk': DARK },
+    oled: { name: 'Pure black', sw: ['#000', '#ffffff', '#111'], '--accent': '#ffffff', '--aInk': '#000', '--sBg': '#000', '--hBg': '#000', '--card': '#0d0d0f', '--cLine': '#1f1f24' }
+  },
+  // Bright: bold, cartoony, chunky
+  bright: {
+    pop: { name: 'Pop', sw: ['#fff7e8', '#ff5d8f', '#58cc02'], '--accent': '#ff5d8f' },
+    grass: { name: 'Grass', sw: ['#f2fbe8', '#58cc02', '#1cb0f6'], '--accent': '#58cc02', '--sBg': '#f2fbe8' },
+    sky: { name: 'Sky', sw: ['#eaf6ff', '#1cb0f6', '#ffc800'], '--accent': '#1cb0f6', '--sBg': '#eaf6ff' },
+    grape: { name: 'Grape', sw: ['#f5efff', '#8b5cf6', '#ff9600'], '--accent': '#8b5cf6', '--sBg': '#f5efff' },
+    dark: { name: 'Dark', sw: ['#131f24', '#58cc02', '#37464f'], '--accent': '#58cc02', '--sBg': '#131f24', '--card': '#1c2b33', '--sInk': '#f1f7fb', '--sDim': '#9fb3bf', '--hBg': '#131f24', '--hInk': '#fff', '--cLine': '#000' }
+  },
+  // Glass: see-through cards on a colourful sky
+  glass: {
+    sky: { name: 'Sky', sw: ['#7ec8ff', '#a78bfa', '#f9a8d4'], '--gbg': 'linear-gradient(170deg,#7ec8ff 0%,#a78bfa 55%,#f9a8d4 100%)', '--accent': '#5b3fd6' },
+    sunset: { name: 'Sunset', sw: ['#ffb36b', '#ff6f91', '#845ec2'], '--gbg': 'linear-gradient(170deg,#ffb36b 0%,#ff6f91 50%,#845ec2 100%)', '--accent': '#c2185b' },
+    aurora: { name: 'Aurora', sw: ['#43e97b', '#38f9d7', '#4361ee'], '--gbg': 'linear-gradient(170deg,#43e97b 0%,#38c9d7 45%,#4361ee 100%)', '--accent': '#1c4fd8' },
+    night: { name: 'Night', sw: ['#0f1535', '#3a2f7a', '#0b0d12'], '--gbg': 'linear-gradient(170deg,#0f1535 0%,#2a2366 55%,#0b0d12 100%)', '--accent': '#a99bff' },
+    deep: { name: 'Deep sea', sw: ['#04161f', '#0b4f6c', '#01a7c2'], '--gbg': 'linear-gradient(170deg,#01303f 0%,#0b4f6c 50%,#04161f 100%)', '--accent': '#38d6f0' }
+  }
+};
+const palsFor = theme => LOOK_PALS[theme] || PALS;
+const palOf = (theme, pal) => { const P = palsFor(theme); return P[pal] || P[Object.keys(P)[0]]; };
 
 // ---------- Section types ----------
 const FILL = { 'Map with live buses': 'Make this a map with live buses', 'Bus list': 'Make this a list of buses near me', 'Button': 'Make this a button that goes to a new page', 'Text': 'Make this text', 'Live count': 'Make this a live count of buses', 'Guess game': 'Make this a guess the bus game', 'Score': 'Make this a score', 'Timer': 'Make this a 30 second timer' };
@@ -268,12 +302,12 @@ const TYPES = {
   },
   timer: {
     mount(el, x, scr) {
-      el.innerHTML = '<div class="tl"><span class="lbl"></span><span class="big"></span><div class="bar"><i></i></div></div><div class="ctrls"><button class="go" type="button"></button><button class="soft rs" type="button">Reset</button></div>';
-      const num = el.querySelector('.big'), bar = el.querySelector('.bar i'), go = el.querySelector('.go');
+      el.innerHTML = '<svg class="tRing" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="20" class="on" pathLength="100"/></svg><div class="tl"><span class="lbl"></span><span class="big"></span><div class="bar"><i></i></div></div><div class="ctrls"><button class="go" type="button"></button><button class="soft rs" type="button">Reset</button></div>';
+      const num = el.querySelector('.big'), bar = el.querySelector('.bar i'), go = el.querySelector('.go'), ring = el.querySelector('.tRing .on');
       let secs = x.secs, left = x.secs, iv = null;
       const paint = () => {
         num.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
-        bar.style.transform = `scaleX(${secs ? left / secs : 0})`;
+        bar.style.transform = `scaleX(${secs ? left / secs : 0})`; ring.style.strokeDashoffset = 100 - (secs ? left / secs * 100 : 0);
         go.textContent = iv ? 'Pause' : left === secs ? 'Start' : left ? 'Go' : 'Again';
         el.classList.toggle('done', left === 0);
       };
@@ -484,7 +518,7 @@ class Screen {
   refresh() {
     const s = scrById(this.id); if (!s) return;
     this.el.className = `screen t-${state.theme} mode-${this.mode}`;
-    const pal = PALS[state.pal || 'classic'] || {}; for (const v of PALVARS) pal[v] ? this.el.style.setProperty(v, pal[v]) : this.el.style.removeProperty(v);
+    const pal = palOf(state.theme, state.pal); for (const v of PALVARS) pal[v] ? this.el.style.setProperty(v, pal[v]) : this.el.style.removeProperty(v);
     this.el.querySelector('.bgfx').innerHTML = state.theme === 'goofy' ? '<i class="blob a"></i><i class="blob b"></i><i class="blob c"></i>' : '';
     const h1 = this.el.querySelector('h1'); if (document.activeElement !== h1) h1.textContent = s.title;
     this.el.querySelector('.back').hidden = !this.hist.length;
@@ -710,7 +744,7 @@ function defaults(type) {
     list: { limit: 5 }, quiz: {}, card: { emoji: '✨', title: '', text: '' }, check: { title: 'My list', items: ['', ''] }, poll: { question: '', options: ['', ''] }, sticker: { emoji: '⭐', sz: 1 }, space: {}, timer: { secs: 30 }, score: { label: 'Score' }, stat: {}, button: { label: 'Next', to: null }, image: { src: '', h: 1 },
     rule: { title: 'Smart box', source: 'count', route: null, cases: [{ op: '>', value: 300, say: 'Lots of buses out!', emoji: '🚌', color: '#2a9d8f' }], otherwise: { say: 'Not many buses right now', emoji: '😴', color: '' } },
     ask: { title: 'Ask me anything', prompt: 'Answer questions about this app in a fun, friendly way.', placeholder: 'Type a question…', button: 'Ask', emoji: '🤖' }
-  }[type];
+  }[type] || (window.GAMES && GAMES.defaults ? GAMES.defaults(type) : undefined);
 }
 function bySec(t) {
   const s = cur(), selX = s.sections.find(x => x.id === sel);
@@ -1041,7 +1075,7 @@ function applyOps(ops) {
         state.screens = state.screens.filter(q => q !== pg); for (const q of state.screens) for (const y of q.sections) if (y.to === pg.id) y.to = null;
         if (state.cur === pg.id) state.cur = home().id;
       } else if (o.op === 'goPage') { const pg = pageOf(o.page); if (pg) goTo = pg.id; }
-      else if (o.op === 'look') { if (['serious', 'goofy'].includes(o.theme) && o.theme !== state.theme) { state.theme = o.theme; themed = true; } if (PALS[o.pal]) state.pal = o.pal; }
+      else if (o.op === 'look') { if (LOOKS.some(l => l[0] === o.theme) && o.theme !== state.theme) { state.theme = o.theme; themed = true; if (!palsFor(state.theme)[state.pal]) state.pal = Object.keys(palsFor(state.theme))[0]; } if (palsFor(state.theme)[o.pal]) state.pal = o.pal; }
       else if (o.op === 'name' && o.name) { state.name = clip(o.name, 30); const h = home().sections.find(y => y.type === 'hero'); if (h) h.title = state.name; }
       else if (o.op === 'layout' && o.preset) { const pg = pageOf(o.page); if (pg) applyLayout(pg, o.preset); }
       else if (o.op === 'try') tryIt = true;
@@ -1235,9 +1269,9 @@ function renderTools() {
 function openTray(k) {
   trayOpen = k; renderTools(); const g = TOOLS[k], tr = $('tTray');
   if (g.look) {
-    tr.innerHTML = `<p class="tHint">Style</p><div class="styleRow">${[['serious', '🧭', 'Calm'], ['goofy', '🎮', 'Bouncy']].map(([k, e, l]) => `<button type="button" data-k="${k}" aria-pressed="${state.theme === k}"><span class="e">${e}</span>${l}</button>`).join('')}</div>
-      <p class="tHint">Colours</p><div class="palRow">${Object.entries(PALS).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${(state.pal || 'classic') === k}"><span class="sw">${p.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${p.name}</button>`).join('')}</div>`;
-    tr.querySelectorAll('.styleRow button').forEach(b => b.onclick = () => { checkpoint(); state.theme = b.dataset.k; editor.reset(); render(); save(); markDid('look'); openTray(k); });
+    tr.innerHTML = `<p class="tHint">Style</p><div class="styleRow">${LOOKS.map(([k, e, l]) => `<button type="button" data-k="${k}" aria-pressed="${state.theme === k}"><span class="e">${e}</span>${l}</button>`).join('')}</div>
+      <p class="tHint">Colours</p><div class="palRow">${Object.entries(palsFor(state.theme)).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${palOf(state.theme, state.pal) === p}"><span class="sw">${p.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${p.name}</button>`).join('')}</div>`;
+    tr.querySelectorAll('.styleRow button').forEach(b => b.onclick = () => { checkpoint(); state.theme = b.dataset.k; if (!palsFor(state.theme)[state.pal]) state.pal = Object.keys(palsFor(state.theme))[0]; editor.reset(); render(); save(); markDid('look'); openTray(k); });
     tr.querySelectorAll('.palRow button').forEach(b => b.onclick = () => { checkpoint(); state.pal = b.dataset.k; editor.refresh(); save(); markDid('look'); openTray(k); });
   } else {
     const x = cur().sections.find(y => y.id === sel);
@@ -1360,32 +1394,34 @@ function guessFeats(v, kind) {
 }
 const TPLS = [
   { id: 'blank-app', e: '✏️', name: 'Blank app', desc: 'Empty boxes. You decide everything.', theme: 'serious', pal: 'classic', title: 'My app', emoji: '', cmds: [null, null, null] },
-  { id: 'blank-game', e: '🎈', name: 'Blank game', desc: 'Bouncy and empty. Make any game.', theme: 'goofy', pal: 'classic', title: 'My game', emoji: '🎉', cmds: [null, null, null] },
-  { id: 'bus', e: '🚌', name: 'Bus tracker', desc: 'Live buses, closest ones, bus count.', theme: 'serious', pal: 'ocean', title: 'Bus Buddy', emoji: '🚌', text: 'See every bus near you, live.', cmds: ['Add a map with live buses', 'Add a list of buses near me', 'Add a live count of buses'] },
+  { id: 'blank-dark', e: '🖤', name: 'Blank dark app', desc: 'Dark mode, calm colours. You decide the rest.', theme: 'pulse', pal: 'mono', title: 'My app', emoji: '', cmds: [null, null, null] },
+  { id: 'blank-game', e: '🎈', name: 'Blank game', desc: 'Bouncy and empty. Make any game.', theme: 'bright', pal: 'pop', title: 'My game', emoji: '🎉', cmds: [null, null, null] },
+  { id: 'bus', e: '🚌', name: 'Bus tracker', desc: 'Live buses, closest ones, bus count.', theme: 'pulse', pal: 'ice', title: 'Bus Buddy', emoji: '🚌', text: 'See every bus near you, live.', cmds: ['Add a map with live buses', 'Add a list of buses near me', 'Add a live count of buses'] },
   { id: 'guess', e: '🎯', name: 'Guess the bus', desc: 'A game with score and timer.', theme: 'goofy', pal: 'classic', title: 'Bus Hunt', emoji: '🎯', text: 'Can you guess the bus?', cmds: ['Add a guess the bus game', 'Add a score', 'Add a 60 second timer'] },
-  { id: 'vote', e: '🗳️', name: 'Class vote', desc: 'Ask a question, everyone votes.', theme: 'goofy', pal: 'candy', title: 'Class Vote', emoji: '🗳️', text: 'Tap your answer!', cmds: [{ type: 'poll', question: 'What should we do at recess?', options: ['Tag', 'Soccer', 'Drawing'] }, { type: 'text', text: 'Make your own question by tapping on it.' }] },
-  { id: 'todo', e: '✅', name: 'To-do list', desc: 'Things to do, with a timer.', theme: 'serious', pal: 'forest', title: 'My Day', emoji: '✅', text: 'Tick things off as you go.', cmds: [{ type: 'check', title: 'Before school', items: ['Pack my bag', 'Eat breakfast', 'Catch the bus'] }, 'Add a 5 minute timer'] },
-  { id: 'score', e: '🏆', name: 'Scoreboard', desc: 'Two teams, one timer.', theme: 'goofy', pal: 'sunset', title: 'Scoreboard', emoji: '🏆', text: 'Who will win?', cmds: [{ type: 'score', label: 'Team A' }, { type: 'score', label: 'Team B', color: '#7b2cbf' }, 'Add a 60 second timer'] },
+  { id: 'vote', e: '🗳️', name: 'Class vote', desc: 'Ask a question, everyone votes.', theme: 'bright', pal: 'grape', title: 'Class Vote', emoji: '🗳️', text: 'Tap your answer!', cmds: [{ type: 'poll', question: 'What should we do at recess?', options: ['Tag', 'Soccer', 'Drawing'] }, { type: 'text', text: 'Make your own question by tapping on it.' }] },
+  { id: 'todo', e: '✅', name: 'To-do list', desc: 'Things to do, with a timer.', theme: 'glass', pal: 'aurora', title: 'My Day', emoji: '✅', text: 'Tick things off as you go.', cmds: [{ type: 'check', title: 'Before school', items: ['Pack my bag', 'Eat breakfast', 'Catch the bus'] }, 'Add a 5 minute timer'] },
+  { id: 'score', e: '🏆', name: 'Scoreboard', desc: 'Two teams, one timer.', theme: 'pulse', pal: 'ember', title: 'Scoreboard', emoji: '🏆', text: 'Who will win?', cmds: [{ type: 'score', label: 'Team A' }, { type: 'score', label: 'Team B', color: '#7b2cbf' }, 'Add a 60 second timer'] },
   { id: 'facts', e: '💡', name: 'Fact cards', desc: 'Teach people about your topic.', theme: 'serious', pal: 'classic', title: 'Fun Facts', emoji: '💡', text: 'Things you might not know.', cmds: [{ type: 'card', emoji: '🌍', title: 'Fact 1', text: 'Write a fact here.' }, { type: 'card', emoji: '🚀', title: 'Fact 2', text: 'Write another fact.' }, { type: 'card', emoji: '🐙', title: 'Fact 3', text: 'One more!' }] },
   { id: 'story', e: '📖', name: 'Story', desc: 'Pages that go on to the next part.', theme: 'goofy', pal: 'night', title: 'My Story', emoji: '📖', text: 'Once upon a time…', cmds: [{ type: 'sticker', emoji: '🚀' }, { type: 'text', text: 'Write the start of your story here.' }, { type: 'button', label: 'Next part', to: 'new:Part 2' }] },
-  { id: 'event', e: '🎪', name: 'Event', desc: 'Countdown and what to bring.', theme: 'serious', pal: 'sunset', title: 'Field Trip', emoji: '🎪', text: 'Everything you need to know.', cmds: [{ type: 'card', emoji: '📍', title: 'When and where', text: 'Friday, 9 AM, at the front door.' }, { type: 'check', title: 'Bring', items: ['Lunch', 'Water', 'Jacket'] }, 'Add a 10 minute timer'] },
-  { id: 'about', e: '👋', name: 'About me', desc: 'Show who you are and what you love.', theme: 'goofy', pal: 'candy', title: 'All About Me', emoji: '👋', text: 'Hi! This is me.', cmds: [{ type: 'card', emoji: '🙋', title: 'My name is…', text: 'Write about you.' }, { type: 'card', emoji: '❤️', title: 'Things I love', text: 'Games, pizza, …' }, { type: 'poll', question: 'Guess my favourite colour!', options: ['Red', 'Blue', 'Green'] }] },
+  { id: 'event', e: '🎪', name: 'Event', desc: 'Countdown and what to bring.', theme: 'bright', pal: 'sky', title: 'Field Trip', emoji: '🎪', text: 'Everything you need to know.', cmds: [{ type: 'card', emoji: '📍', title: 'When and where', text: 'Friday, 9 AM, at the front door.' }, { type: 'check', title: 'Bring', items: ['Lunch', 'Water', 'Jacket'] }, 'Add a 10 minute timer'] },
+  { id: 'about', e: '👋', name: 'About me', desc: 'Show who you are and what you love.', theme: 'glass', pal: 'sunset', title: 'All About Me', emoji: '👋', text: 'Hi! This is me.', cmds: [{ type: 'card', emoji: '🙋', title: 'My name is…', text: 'Write about you.' }, { type: 'card', emoji: '❤️', title: 'Things I love', text: 'Games, pizza, …' }, { type: 'poll', question: 'Guess my favourite colour!', options: ['Red', 'Blue', 'Green'] }] },
   { id: 'science', e: '🔬', name: 'Science fair', desc: 'Question, guess, results, vote.', theme: 'serious', pal: 'forest', title: 'My Experiment', emoji: '🔬', text: 'What I wanted to find out.', cmds: [{ type: 'card', emoji: '❓', title: 'My question', text: '' }, { type: 'card', emoji: '🤔', title: 'My guess', text: '' }, { type: 'card', emoji: '📊', title: 'What happened', text: '' }, { type: 'poll', question: 'Did my guess come true?', options: ['Yes', 'No'] }] },
   { id: 'trip', e: '🗺️', name: 'Trip planner', desc: 'Map, nearby buses, what to bring.', theme: 'serious', pal: 'ocean', title: 'Trip Planner', emoji: '🗺️', text: 'Get there on time.', cmds: ['Add a map with live buses', 'Add a list of buses near me', { type: 'check', title: 'Bring', items: ['Bus pass', 'Water', 'Snack'] }] },
   { id: 'club', e: '⚽', name: 'Club page', desc: 'Meeting info, vote, sign up.', theme: 'goofy', pal: 'sunset', title: 'Our Club', emoji: '⚽', text: 'Everyone is welcome!', cmds: [{ type: 'card', emoji: '📅', title: 'We meet', text: 'Tuesdays after school.' }, { type: 'poll', question: 'What should we do next?', options: ['', '', ''] }, { type: 'button', label: 'Join us', to: 'new:Join' }] },
-  { id: 'quizshow', e: '🎤', name: 'Game show', desc: 'Two pages: play, then results.', theme: 'goofy', pal: 'night', title: 'Game Show', emoji: '🎤', text: 'Are you ready?', cmds: [{ type: 'quiz' }, { type: 'score' }, { type: 'timer', secs: 30 }, { type: 'button', label: 'See results', to: 'new:Results' }] }
+  { id: 'quizshow', e: '🎤', name: 'Game show', desc: 'Two pages: play, then results.', theme: 'pulse', pal: 'violet', title: 'Game Show', emoji: '🎤', text: 'Are you ready?', cmds: [{ type: 'quiz' }, { type: 'score' }, { type: 'timer', secs: 30 }, { type: 'button', label: 'See results', to: 'new:Results' }] }
 ];
-const TPLCAT = { 'blank-app': 'Start fresh', 'blank-game': 'Start fresh', bus: 'Buses', guess: 'Buses', trip: 'Buses' };
+const TPLCAT = { 'blank-app': 'Start fresh', 'blank-dark': 'Start fresh', 'blank-game': 'Start fresh', bus: 'Buses', guess: 'Buses', trip: 'Buses' };
 TPLS.forEach(t => { t.cat = t.cat || TPLCAT[t.id] || 'School and fun'; });
 if (window.GAMES) TPLS.unshift(...GAMES.templates);
 const TPLCATS = ['World games', 'Real-data games', 'Real-world helpers', 'Buses', 'School and fun', 'Start fresh'];
 const tplGroups = cards => TPLCATS.map(c => [c, TPLS.filter(t => t.cat === c)]).filter(([, l]) => l.length).map(([c, l]) => `<p class="tplCat">${esc(c)}</p>${cards(l)}`).join('');
 const tplById = id => TPLS.find(t => t.id === id);
 function tplMini(t) {
-  const p = PALS[t.pal] || {}, hb = p['--hBg'] || (t.theme === 'goofy' ? '#ff5d8f' : '#fff'), bg = p['--sBg'] || (t.theme === 'goofy' ? '#fff4d6' : '#f6f7fb');
+  const p = palOf(t.theme, t.pal) || {}, LB = { pulse: [DARK, DARK, '#171b24'], bright: ['#fff7e8', '#fff', '#fff'], glass: [p['--gbg'], 'rgba(255,255,255,.2)', 'rgba(255,255,255,.28)'] }[t.theme];
+  const hb = p['--hBg'] || (LB ? LB[1] : t.theme === 'goofy' ? '#ff5d8f' : '#fff'), bg = p['--sBg'] || p['--gbg'] || (LB ? LB[0] : t.theme === 'goofy' ? '#fff4d6' : '#f6f7fb'), mc = p['--card'] || (LB ? LB[2] : '#fff');
   const TI = { map: '🗺️', bus: '🗺️', list: '🚌', stat: '🔢', quiz: '🎯', score: '⭐', timer: '⏱️', check: '✅', poll: '🗳️', button: '➡️', image: '📷', sticker: '😎', card: '🃏', text: '📝' };
   const icon = c => c == null ? '' : TI[typeof c === 'string' ? nounsIn(c.toLowerCase())[0] : c.type] || (isGame(c.type) ? GAMES.info[c.type].e : '⬜');
-  return `<div class="mini" style="--mb:${bg};--mh:${hb};--mhi:${textOn(hb)};--mc:${p['--card'] || '#fff'}"><div class="mh">${esc(t.title)}</div><i style="min-height:26px">${t.emoji || ''}</i>${t.cmds.map(c => `<i${c == null ? ' style="background:none;border:1.5px dashed #9aa3b5"' : ''}>${icon(c)}</i>`).join('')}</div>`;
+  return `<div class="mini lk-${t.theme}" style="--mb:${bg};--mh:${hb};--mhi:${t.theme === 'glass' || t.theme === 'pulse' ? '#fff' : textOn(hb)};--mc:${mc};--ma:${p['--accent'] || '#2f5bea'}"><div class="mh">${esc(t.title)}</div><i style="min-height:26px">${t.emoji || ''}</i>${t.cmds.map(c => `<i${c == null ? ' style="background:none;border:1.5px dashed #9aa3b5"' : ''}>${icon(c)}</i>`).join('')}</div>`;
 }
 function fromTemplate(t) {
   const hero = { id: uid(), type: 'hero', emoji: t.emoji, title: t.title, text: t.text || '' };
