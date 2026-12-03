@@ -382,6 +382,10 @@ const TYPES = {
   }
 };
 
+// Ready-made world games and real-data helpers live in games.js
+const isGame = t => !!(window.GAMES && GAMES.types[t]);
+if (window.GAMES) { Object.assign(TYPES, GAMES.types); for (const [k, v] of Object.entries(GAMES.info)) { NAME[k] = v.name; CARD.add(k); } }
+
 function setText(node, v) { if (document.activeElement !== node && node.innerText !== (v || '')) node.innerText = v || ''; }
 function editable(node, id, key, scr) {
   if (scr.mode !== 'edit') return;
@@ -452,7 +456,7 @@ class Screen {
     const i = TYPES[x.type].mount(wrap, x, this);
     if (this.mode === 'edit') {
       const tools = document.createElement('div'); tools.className = 'secTools';
-      const canColor = !['quiz', 'list', 'image', 'space', 'empty'].includes(x.type), canSize = !['quiz', 'list', 'space', 'empty', 'check', 'poll', 'card'].includes(x.type);
+      const canColor = !isGame(x.type) && !['quiz', 'list', 'image', 'space', 'empty'].includes(x.type), canSize = !isGame(x.type) && !['quiz', 'list', 'space', 'empty', 'check', 'poll', 'card'].includes(x.type);
       tools.innerHTML = `<button class="nm" tabindex="-1">${NAME[x.type]}</button>${canColor ? `<button class="sw" type="button" aria-label="${x.type === 'sticker' ? 'Change sticker' : 'Colour'}">${x.type === 'sticker' ? '😀' : '🎨'}</button>` : ''}${canSize ? '<button class="sm" type="button" aria-label="Smaller">A−</button><button class="bg" type="button" aria-label="Bigger">A+</button>' : ''}<button class="mu" type="button" aria-label="Move up">${ICON.up}</button><button class="md" type="button" aria-label="Move down">${ICON.down}</button><button class="rm" type="button" aria-label="Remove">${ICON.x}</button>`;
       tools.querySelector('.mu').onclick = e => { e.stopPropagation(); moveSec(x.id, -1); };
       tools.querySelector('.md').onclick = e => { e.stopPropagation(); moveSec(x.id, 1); };
@@ -635,7 +639,11 @@ function interpretOne(raw) {
 
   if (/^(try it|test it|run it|play it|open the app|preview)( out)?$/.test(t)) { setTimeout(startPreview, 300); return 'Opening your app. Tap Edit to come back.'; }
   if (/^(hi|hello|hey|yo)\b/.test(t) && t.split(' ').length < 4) return `Hi! ${TAP} an empty section and tell me what goes there. For example: “make this a map with live buses”.`;
-  if (/^(help|what can you do|\?)/.test(t)) return 'I can fill a box with: a map with live Seattle buses, a list of buses near you, a guess-the-bus game, a timer, a score, a live bus count, text, a photo, or a button to another page. Then you can change it: bigger, colours, move up, rename.';
+  if (/^(help|what can you do|\?)/.test(t)) return 'I can fill a box with: a map with live Seattle buses, a list of buses near you, a guess-the-bus game, a timer, a score, a live bus count, text, a photo, or a button to another page. I also have ready-made world games: Spot the Place, Country Clues, Tap the Map, Mystery Place, Hotter or Colder, Quake Watch, Space Station and Air Check. Then you can change it: bigger, colours, move up, rename.';
+  const gk = window.GAMES && GAMES.match(t);
+  if (gk && /\b(add|make|put|want|need|give|show|create|build|turn|play)\b/.test(t) && !/\b(bigger|smaller|colou?r|move|delete|remove|hide|rename)\b/.test(t)) {
+    const v = GAMES.info[gk]; put(gk, {}, /\b(this|it)\b/.test(t)); return `Here's ${v.e} ${v.name}. It's ready to play with real data. Try it!`;
+  }
 
   // Screens
   if (/\b(delete|remove)\b.*\b(this|the) (screen|page)\b/.test(t)) {
@@ -796,7 +804,7 @@ function run(raw) {
   render(); save(); checkEmpty();
   if (replies.length) say(replies.join(' '));
   if (miss) say(replies.length ? "I didn't catch the rest of that. Try saying it as its own request."
-    : 'I can\'t build that yet. Right now a box can be: a map with live Seattle buses, a list of buses near you, a guess-the-bus game, a timer, a score, a live bus count, text, a photo, or a button to another page. Which is closest?', 'bot miss');
+    : 'I can\'t build that yet. Right now a box can be: a map with live Seattle buses, a list of buses near you, a guess-the-bus game, a timer, a score, a live bus count, text, a photo, a button to another page, or a world game (geography, weather, earthquakes, space station, air). Which is closest?', 'bot miss');
   suggest();
 }
 function say(text, who = 'bot') { state.chat.push({ who, text }); if (state.chat.length > 80) state.chat.shift(); drawMsg({ who, text }); save(); }
@@ -886,6 +894,7 @@ const TOOLS = [
     { e: '🙋', l: 'About me page', d: 'A ready page + button', page: 'about' },
     { e: '🗳️', l: 'Vote page', d: 'A ready page + button', page: 'vote' },
     { e: '💡', l: 'Facts page', d: 'A ready page + button', page: 'facts' }] },
+  ...(window.GAMES ? [{ e: '🌍', l: 'World', items: Object.entries(GAMES.info).map(([t, v]) => ({ e: v.e, l: v.name, d: v.d, t })) }] : []),
   { e: '📐', l: 'Layout', items: [
     { e: '⬜', l: 'Empty box', d: 'Fill it in later', t: 'empty' },
     { e: '➖', l: 'Space', d: 'A gap between things', t: 'space' }] },
@@ -931,7 +940,7 @@ function renderTools() {
 function openTray(k) {
   trayOpen = k; renderTools(); const g = TOOLS[k], tr = $('tTray');
   if (g.tpl) {
-    tr.innerHTML = `<p class="tHint">Start a new app from a template. This app stays saved under “Keep building”.</p><div class="tGrid tpl">${TPLS.map(t => `<button type="button" class="tItem" data-id="${t.id}"><span class="e">${t.e}</span><span><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></span></button>`).join('')}</div>`;
+    tr.innerHTML = `<p class="tHint">Start a new app from a template. This app stays saved under “Keep building”.</p>${tplGroups(l => `<div class="tGrid tpl">${l.map(t => `<button type="button" class="tItem" data-id="${t.id}"><span class="e">${t.e}</span><span><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></span></button>`).join('')}</div>`)}`;
     tr.querySelectorAll('.tItem').forEach(b => b.onclick = () => { save(true); closeTray(); editor.reset(); fromTemplate(TPLS.find(t => t.id === b.dataset.id)); });
   } else {
     const x = cur().sections.find(y => y.id === sel);
@@ -1039,7 +1048,7 @@ function checkEmpty() { if (state && state.steps && !state.screens.some(s => s.s
 // ---------- Start: a few easy questions ----------
 const W = { step: -1, idea: '', kind: null, feats: new Set(), name: '', emoji: '' };
 const EMOJIS = ['🚌', '🗺️', '🎯', '⭐', '🚀', '🌈', '🐶', '🍕', '⚡', '🎉'];
-const IDEAS = ['Find my bus fast', 'A game where you guess the bus', 'Show how many buses are out', 'Help my friends get to school'];
+const IDEAS = ['Find my bus fast', 'A game where you guess the bus', 'A geography guessing game', 'Track the space station', 'Is the air clean today?', 'Help my friends get to school'];
 function guessKind(v) { return /\b(game|guess|play|quiz|race|points|fun|challenge|win)\b/i.test(v) ? 'game' : 'helper'; }
 function guessFeats(v, kind) {
   const f = new Set(), t = v.toLowerCase();
@@ -1070,10 +1079,16 @@ const TPLS = [
   { id: 'club', e: '⚽', name: 'Club page', desc: 'Meeting info, vote, sign up.', theme: 'goofy', pal: 'sunset', title: 'Our Club', emoji: '⚽', text: 'Everyone is welcome!', cmds: [{ type: 'card', emoji: '📅', title: 'We meet', text: 'Tuesdays after school.' }, { type: 'poll', question: 'What should we do next?', options: ['', '', ''] }, { type: 'button', label: 'Join us', to: 'new:Join' }] },
   { id: 'quizshow', e: '🎤', name: 'Game show', desc: 'Two pages: play, then results.', theme: 'goofy', pal: 'night', title: 'Game Show', emoji: '🎤', text: 'Are you ready?', cmds: [{ type: 'quiz' }, { type: 'score' }, { type: 'timer', secs: 30 }, { type: 'button', label: 'See results', to: 'new:Results' }] }
 ];
+const TPLCAT = { 'blank-app': 'Start fresh', 'blank-game': 'Start fresh', bus: 'Buses', guess: 'Buses', trip: 'Buses' };
+TPLS.forEach(t => { t.cat = t.cat || TPLCAT[t.id] || 'School and fun'; });
+if (window.GAMES) TPLS.unshift(...GAMES.templates);
+const TPLCATS = ['World games', 'Real-data games', 'Real-world helpers', 'Buses', 'School and fun', 'Start fresh'];
+const tplGroups = cards => TPLCATS.map(c => [c, TPLS.filter(t => t.cat === c)]).filter(([, l]) => l.length).map(([c, l]) => `<p class="tplCat">${esc(c)}</p>${cards(l)}`).join('');
+const tplById = id => TPLS.find(t => t.id === id);
 function tplMini(t) {
   const p = PALS[t.pal] || {}, hb = p['--hBg'] || (t.theme === 'goofy' ? '#ff5d8f' : '#fff'), bg = p['--sBg'] || (t.theme === 'goofy' ? '#fff4d6' : '#f6f7fb');
   const TI = { map: '🗺️', bus: '🗺️', list: '🚌', stat: '🔢', quiz: '🎯', score: '⭐', timer: '⏱️', check: '✅', poll: '🗳️', button: '➡️', image: '📷', sticker: '😎', card: '🃏', text: '📝' };
-  const icon = c => c == null ? '' : TI[typeof c === 'string' ? nounsIn(c.toLowerCase())[0] : c.type] || '⬜';
+  const icon = c => c == null ? '' : TI[typeof c === 'string' ? nounsIn(c.toLowerCase())[0] : c.type] || (isGame(c.type) ? GAMES.info[c.type].e : '⬜');
   return `<div class="mini" style="--mb:${bg};--mh:${hb};--mhi:${textOn(hb)};--mc:${p['--card'] || '#fff'}"><div class="mh">${esc(t.title)}</div><i style="min-height:26px">${t.emoji || ''}</i>${t.cmds.map(c => `<i${c == null ? ' style="background:none;border:1.5px dashed #9aa3b5"' : ''}>${icon(c)}</i>`).join('')}</div>`;
 }
 function fromTemplate(t) {
@@ -1102,12 +1117,12 @@ function wiz() {
         <button class="way" type="button" data-w="t"><span class="e">🧩</span><span><b>Pick a template</b><span>Start from a game, a vote, a tracker and more.</span></span></button>
         <button class="way" type="button" data-w="b"><span class="e">✏️</span><span><b>Start with a blank app</b><span>Design it all yourself.</span></span></button>
       </div>${apps.length ? `<p class="pLabel" style="margin-top:22px">Keep building</p><div class="ideas">${apps.map(a => `<button type="button" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>` : ''}`;
-    el.querySelectorAll('.way').forEach(b => b.onclick = () => { const w = b.dataset.w; if (w === 'q') W.step = 0; else if (w === 't') W.step = -2; else return fromTemplate(TPLS[0]); wiz(); });
+    el.querySelectorAll('.way').forEach(b => b.onclick = () => { const w = b.dataset.w; if (w === 'q') W.step = 0; else if (w === 't') W.step = -2; else return fromTemplate(tplById('blank-app')); wiz(); });
     el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { state = allApps()[b.dataset.id]; openEditor(); });
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {});
     return;
   } else if (W.step === -2) {
-    el.innerHTML = `<h1>Pick a template</h1><p class="say">It's only a start. You can change every part.</p><div class="tpls">${TPLS.map(t => `<button class="tpl" type="button" data-id="${t.id}">${tplMini(t)}<b>${t.e} ${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>
+    el.innerHTML = `<h1>Pick a template</h1><p class="say">They all work right away. It's only a start: you can change every part.</p>${tplGroups(l => `<div class="tpls">${l.map(t => `<button class="tpl" type="button" data-id="${t.id}">${tplMini(t)}<b>${t.e} ${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>`)}
       <div class="wizNav"><button class="ghost big" data-go="home" type="button">Back</button></div>`;
     el.querySelectorAll('.tpl').forEach(b => b.onclick = () => { W.step = -1; fromTemplate(TPLS.find(t => t.id === b.dataset.id)); });
     el.querySelector('[data-go]').onclick = () => { W.step = -1; wiz(); };
@@ -1126,8 +1141,9 @@ function wiz() {
       <div class="choices" role="radiogroup">
         <button class="choice" role="radio" type="button" data-k="game" aria-checked="${W.kind === 'game'}"><span class="e">🎮</span><b>A game</b><span>Fun, bright and bouncy</span></button>
         <button class="choice" role="radio" type="button" data-k="helper" aria-checked="${W.kind === 'helper'}"><span class="e">🧭</span><b>A helper</b><span>Clean and calm, helps people</span></button>
-      </div>${nav('Next')}`;
+      </div>${readyMade()}${nav('Next')}`;
     el.querySelectorAll('.choice').forEach(b => b.onclick = () => { W.kind = b.dataset.k; W.feats = guessFeats(W.idea, W.kind); wiz(); });
+    el.querySelectorAll('[data-ready]').forEach(b => b.onclick = () => { const t = tplById(b.dataset.ready); W.step = -1; W.idea = ''; W.kind = null; fromTemplate(t); });
   } else if (W.step === 2) {
     el.innerHTML = `${dots}<h1>What should your app do?</h1><p class="say">Pick 1 to 4 things. I picked some for you, change them if you like.</p>
       <div class="feats">${FEATS.map(f => `<button class="feat" type="button" data-k="${f.k}" aria-pressed="${W.feats.has(f.k)}"><span class="e">${f.e}</span><span>${f.label}</span><span class="ck"></span></button>`).join('')}</div>
@@ -1149,6 +1165,11 @@ function wiz() {
     el.querySelectorAll('.emojis button').forEach(b => b.onclick = () => { W.emoji = b.textContent; el.querySelectorAll('.emojis button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   }
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => b.dataset.go === 'next' ? next() : (W.step = W.step === 0 ? -1 : W.step - 1, wiz()));
+}
+// If the idea sounds like one of the ready-made games, offer it in one tap.
+function readyMade() {
+  const k = window.GAMES && GAMES.match(W.idea), t = k && GAMES.templates.find(x => x.type === k);
+  return t ? `<p class="say" style="margin:18px 0 8px">Good news: we already have one like that, built and ready.</p><button class="way" type="button" data-ready="${t.id}"><span class="e">${t.e}</span><span><b>Use “${esc(t.name)}”</b><span>${esc(t.desc)}</span></span></button>` : '';
 }
 function next() {
   if (W.step === 0) { if (!W.idea.trim()) return toast('Write a few words about your app first, or tap an idea.'); if (!W.kind) { W.kind = guessKind(W.idea); W.feats = guessFeats(W.idea, W.kind); } }
