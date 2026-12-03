@@ -7,7 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { BUILD_SYSTEM, ASK_SYSTEM } from './prompt.js';
 
-const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'empty'];
+const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'empty'];
 
 // One shape per kind of change, so the AI fills in exactly the fields that change needs.
 // Every field is required: "" or 0 means "not needed" (the builder treats those as empty).

@@ -661,3 +661,35 @@ button svg{width:18px;height:18px;flex:none}
 .why{margin:0 14px 4px;font-size:14px}
 .why summary{cursor:pointer;font-weight:700;color:var(--accent)}
 .why p{margin:6px 0 0;line-height:1.45;color:var(--sDim)}
+
+/* ---------- Live data boxes: weather and charts (live.js) ---------- */
+.s-weather,.s-chart{padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.s-weather.tinted{background:var(--bcol);color:var(--btxt)}
+.wHead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:13px}
+.wPl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.liveDot{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;opacity:.8}
+.liveDot::before{content:"";width:7px;height:7px;border-radius:50%;background:#2a9d8f;animation:livePulse 1.6s infinite}
+.stale .liveDot::before{background:#8d99ae;animation:none}
+@keyframes livePulse{50%{opacity:.3}}
+.wNow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wEmo{font-size:40px;line-height:1}
+.wT{font:800 40px/1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.t-goofy .wT{font-family:Fredoka,sans-serif;font-weight:700}
+.wW{display:grid;gap:2px;min-width:0;flex:1 1 120px}
+.wW b{font-size:16px}.wW small{font-size:12px;opacity:.75}
+.s-weather[data-w="1"] .wEmo{font-size:26px}.s-weather[data-w="1"] .wT{font-size:26px}.s-weather[data-w="1"] .wW small{display:none}
+.cTitle{margin:4px 0 0;font-weight:800;font-size:14px}
+.cTitle small{font-weight:600;opacity:.65;font-size:11px;margin-left:4px}
+.wTrend{margin:0;font-size:13px;line-height:1.35}
+.chartSvg{width:100%;height:auto;display:block;overflow:visible}
+.chartSvg text{text-anchor:middle;fill:currentColor;font:700 10px Inter,sans-serif}
+.chartSvg .cVal{font-size:10px}.chartSvg .cVal.lo{opacity:.6}
+.chartSvg .cDay{font-size:9.5px;opacity:.7}.chartSvg .cEmo{font-size:11px}
+.chartSvg .cToday{fill:currentColor;opacity:.07}
+.chartSvg .cBand{fill:var(--bcol,var(--accent));opacity:.18}
+.chartSvg .cLine{fill:none;stroke:var(--bcol,var(--accent));stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chartSvg .cLine.lo{stroke-width:1.5;stroke-dasharray:3 4;opacity:.7}
+.chartSvg .cDot{fill:var(--bcol,var(--accent))}
+.chartSvg .cBar{fill:var(--bcol,var(--accent))}
+.s-weather.tinted .cBand,.s-weather.tinted .cLine,.s-weather.tinted .cDot{fill:currentColor;stroke:currentColor}
+.s-weather.tinted .cLine{fill:none}
