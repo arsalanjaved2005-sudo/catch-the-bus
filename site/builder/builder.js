@@ -466,8 +466,8 @@ const TYPES = {
       return {
         update(x) {
           el.style.setProperty('--mh', HEIGHTS[x.h ?? 1] + 'px');
-          const k = (x.src || '') + scr.mode; if (el.dataset.k === k) return; el.dataset.k = k;
-          el.innerHTML = x.src ? `<img alt="" src="${esc(x.src)}">` : `<div class="imgPh">${ICON.image}<span>${scr.mode === 'edit' ? TAP + ' to choose a photo' : 'Photo'}</span></div>`;
+          const k = (x.src || '') + scr.mode + (x.credit || ''); if (el.dataset.k === k) return; el.dataset.k = k;
+          el.innerHTML = x.src ? `<img alt="" src="${esc(x.src)}"${x.alt ? ` data-alt="${esc(x.alt)}"` : ''}>${x.credit ? `<small class="imgBy">📷 ${esc(x.credit)}</small>` : ''}` : `<div class="imgPh">${ICON.image}<span>${scr.mode === 'edit' ? TAP + ' to insert a photo' : 'Photo'}</span></div>`;
         },
         click() { if (scr.mode === 'edit' && !(findSec(x.id) || x).src) pickImage(x.id); }
       };
@@ -478,6 +478,8 @@ const TYPES = {
 // Ready-made world games and real-data helpers live in games.js
 const isGame = t => !!(window.GAMES && GAMES.types[t]);
 if (window.GAMES) { Object.assign(TYPES, GAMES.types); for (const [k, v] of Object.entries(GAMES.info)) { NAME[k] = v.name; CARD.add(k); } }
+// More widgets (widgets.js): your own numbers, fun tools, photos
+if (window.WIDGETS) { Object.assign(TYPES, WIDGETS.types); for (const [k, v] of Object.entries(WIDGETS.info)) { NAME[k] = v.name; CARD.add(k); MINW[k] = v.minCols; } }
 // Live weather, charts and more (live.js)
 if (window.LIVEDATA) { Object.assign(TYPES, LIVEDATA.types); Object.assign(NAME, LIVEDATA.names); for (const k in LIVEDATA.types) CARD.add(k); }
 
@@ -527,8 +529,9 @@ class Screen {
     const h1 = this.el.querySelector('h1'); if (document.activeElement !== h1) h1.textContent = s.title;
     this.el.querySelector('.back').hidden = !this.hist.length;
     const tabs = this.el.querySelector('.tabBar');
-    tabs.hidden = state.screens.length < 2;
-    tabs.innerHTML = state.screens.slice(0, 5).map((t, k) => `<button class="tab" type="button" data-id="${t.id}" aria-current="${t.id === s.id}">${k === 0 ? ICON.home : ICON.dot}<span>${esc(t.title)}</span></button>`).join('');
+    const main = state.screens.filter(t => !t.own);
+    tabs.hidden = main.length < 2 || !!s.own;
+    tabs.innerHTML = main.slice(0, 5).map((t, k) => `<button class="tab" type="button" data-id="${t.id}" aria-current="${t.id === s.id}">${k === 0 ? ICON.home : ICON.dot}<span>${esc(t.title)}</span></button>`).join('');
     tabs.querySelectorAll('.tab').forEach(b => b.onclick = () => this.go(b.dataset.id, true));
     const seen = new Set(); let k = 0;
     for (const x of s.sections) {
@@ -542,7 +545,7 @@ class Screen {
       const w = wOf(x), h = hOf(x);
       i.wrap.style.gridColumn = 'span ' + w; i.wrap.style.gridRow = h > 1 ? 'span ' + h : ''; i.wrap.dataset.w = w;
       if (glow.has(x.id)) { glow.delete(x.id); i.wrap.classList.remove('glow'); void i.wrap.offsetWidth; i.wrap.classList.add('glow'); }
-      i.update(x); k++;
+      i.update(x); k++; Style.apply(i.wrap, x, this);
       for (const n of i.chrome || []) if (n.parentNode !== i.wrap) i.wrap.append(n); // keep the edit tools if a box redrew itself
     }
     for (const [id, i] of this.inst) if (!seen.has(id)) { i.destroy && i.destroy(); i.wrap.remove(); this.inst.delete(id); }
@@ -556,8 +559,9 @@ class Screen {
     if (this.mode === 'edit') {
       const tools = document.createElement('div'); tools.className = 'secTools';
       const canColor = !isGame(x.type) && !['quiz', 'list', 'image', 'space', 'empty'].includes(x.type), canSize = !isGame(x.type) && !['quiz', 'list', 'space', 'empty', 'check', 'poll', 'card'].includes(x.type);
-      tools.innerHTML = `<button class="nm" tabindex="-1">${NAME[x.type]}</button>${canColor ? `<button class="sw" type="button" aria-label="${x.type === 'sticker' ? 'Change sticker' : 'Colour'}">${x.type === 'sticker' ? '😀' : '🎨'}</button>` : ''}${canSize ? '<button class="sm" type="button" aria-label="Smaller">A−</button><button class="bg" type="button" aria-label="Bigger">A+</button>' : ''}<button class="szb" type="button" aria-label="Box size">▦</button><button class="mu" type="button" aria-label="Move up">${ICON.up}</button><button class="md" type="button" aria-label="Move down">${ICON.down}</button><button class="rm" type="button" aria-label="Remove">${ICON.x}</button>`;
+      tools.innerHTML = `<button class="nm" tabindex="-1">${NAME[x.type]}</button>${x.type !== 'empty' ? '<button class="ed" type="button" aria-label="Edit">✏️</button>' : ''}${canColor ? `<button class="sw" type="button" aria-label="${x.type === 'sticker' ? 'Change sticker' : 'Colour'}">${x.type === 'sticker' ? '😀' : '🎨'}</button>` : ''}${canSize ? '<button class="sm" type="button" aria-label="Smaller">A−</button><button class="bg" type="button" aria-label="Bigger">A+</button>' : ''}<button class="szb" type="button" aria-label="Box size">▦</button><button class="mu" type="button" aria-label="Move up">${ICON.up}</button><button class="md" type="button" aria-label="Move down">${ICON.down}</button><button class="rm" type="button" aria-label="Remove">${ICON.x}</button>`;
       tools.querySelector('.mu').onclick = e => { e.stopPropagation(); moveSec(x.id, -1); };
+      tools.querySelector('.ed')?.addEventListener('click', e => { e.stopPropagation(); EditPanel.open(x.id); });
       tools.querySelector('.md').onclick = e => { e.stopPropagation(); moveSec(x.id, 1); };
       tools.querySelector('.rm').onclick = e => { e.stopPropagation(); removeSec(x.id); };
       wrap.append(tools); wrap._chrome = [tools];
@@ -579,14 +583,14 @@ class Screen {
       }
     }
     if (justAdded.has(x.id)) { wrap.classList.add('pop'); justAdded.delete(x.id); if (this.mode === 'edit') setTimeout(() => wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60); }
-    wrap.addEventListener('click', () => { if (this.preSel === x.id || this.mode !== 'edit') i.click && i.click(); });
+    wrap.addEventListener('click', e => { if (this.preSel === x.id || this.mode !== 'edit') i.click && i.click(); if (this.mode !== 'edit') Tap.run(e, findSec(x.id) || x, this, wrap); });
     i.wrap = wrap; i.type = x.type; i.chrome = wrap._chrome; return i;
   }
   go(id, isTab) {
     if (id === this.id) return;
     if (isTab) this.hist = []; else this.hist.push(this.id);
     if (this.mode === 'edit') { state.cur = id; sel = null; save(); }
-    this.show(id); this.body.parentNode.scrollTop = 0;
+    this.show(id); this.body.parentNode.scrollTop = 0; Swipe.slide(this, this._dir || 0); this._dir = 0;
     if (this.mode === 'edit') { renderScreens(); suggest(); }
   }
   follow(to) {
@@ -605,7 +609,7 @@ class Screen {
 const editor = new Screen($('screen'), 'edit');
 function render() { editor.show(cur().id); renderScreens(); if (document.activeElement !== $('projName')) $('projName').value = state.name; }
 function renderScreens() {
-  $('screens').innerHTML = state.screens.map(s => `<button class="scrBtn" type="button" data-id="${s.id}" aria-current="${s.id === cur().id}"><i class="ic"></i><span>${esc(s.title)}</span></button>`).join('') + '<button class="addScr" id="bAddScr" type="button">+ Page</button>';
+  $('screens').innerHTML = state.screens.map(s => `<button class="scrBtn${s.own ? ' own' : ''}" type="button" data-id="${s.id}" aria-current="${s.id === cur().id}"><i class="ic"></i><span>${s.own ? '↳ ' : ''}${esc(s.title)}</span></button>`).join('') + '<button class="addScr" id="bAddScr" type="button">+ Page</button>';
   $('screens').querySelectorAll('.scrBtn').forEach(b => b.onclick = () => editor.go(b.dataset.id, true));
   $('bAddScr').onclick = () => run('Add a new page');
 }
@@ -691,7 +695,8 @@ addEventListener('keydown', e => {
 });
 
 let pickFor = null;
-function pickImage(id) { pickFor = id; $('filePick').value = ''; $('filePick').click(); }
+function pickImage(id) { PhotoPick.open(id, 'set'); }
+function pickFile(id, camera) { pickFor = id; $('filePick').value = ''; camera ? $('filePick').setAttribute('capture', 'environment') : $('filePick').removeAttribute('capture'); $('filePick').click(); }
 $('filePick').addEventListener('change', () => {
   const f = $('filePick').files[0]; if (!f || !pickFor) return;
   const img = new Image(), url = URL.createObjectURL(f);
@@ -700,7 +705,7 @@ $('filePick').addEventListener('change', () => {
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
     const x = findSec(pickFor); if (!x) return;
-    checkpoint(); x.src = c.toDataURL('image/jpeg', .8); editor.refresh(); save(true); markDid('image');
+    checkpoint(); PhotoPick.put(x, c.toDataURL('image/jpeg', .8), ''); editor.refresh(); save(true); markDid('image');
   };
   img.src = url;
 });
@@ -749,7 +754,7 @@ function defaults(type) {
     rule: { title: 'Smart box', source: 'count', route: null, cases: [{ op: '>', value: 300, say: 'Lots of buses out!', emoji: '🚌', color: '#2a9d8f' }], otherwise: { say: 'Not many buses right now', emoji: '😴', color: '' } },
     weather: { place: 'Seattle', view: 'now' }, chart: { data: 'temp', range: 'past', place: 'Seattle' },
     ask: { title: 'Ask me anything', prompt: 'Answer questions about this app in a fun, friendly way.', placeholder: 'Type a question…', button: 'Ask', emoji: '🤖' }
-  }[type] || (window.GAMES && GAMES.defaults ? GAMES.defaults(type) : undefined);
+  }[type] || (window.WIDGETS && WIDGETS.defaults[type] ? JSON.parse(JSON.stringify(WIDGETS.defaults[type])) : undefined) || (window.GAMES && GAMES.defaults ? GAMES.defaults(type) : undefined);
 }
 function bySec(t) {
   const s = cur(), selX = s.sections.find(x => x.id === sel);
@@ -798,6 +803,9 @@ function interpretOne(raw) {
     put('weather', { place, view, ...(view === 'now' ? {} : { w: 4 }) }, /\b(this|it)\b/.test(t));
     return `Here's the live weather in ${place}${view === 'past' ? ' with the last 7 days' : view === 'next' ? ' with the next 7 days' : ''}. It updates by itself!`;
   }
+  const WWORDS = [['ring', /\b(ring|gauge|progress bar|percent(age)?)\b/], ['streak', /\bstreak\b/], ['level', /\b(xp|level up|levels?)\b/], ['leader', /\bleader ?board\b/], ['spin', /\b(spin(ner)?|wheel)\b/], ['dice', /\b(dice|die)\b/], ['coin', /\bcoin\b/], ['mood', /\b(mood|feelings?)\b/], ['flash', /\bflash ?cards?\b/], ['quote', /\bquote\b/], ['clock', /\b(world )?clock\b/], ['carousel', /\b(swipe|carousel|slideshow|photos)\b/]];
+  const wk = window.WIDGETS && /\b(add|make|put|want|need|give|create|build)\b/.test(t) && !/\b(bigger|smaller|colou?r|move|delete|remove|hide|rename)\b/.test(t) && (WWORDS.find(([, re]) => re.test(t)) || [])[0];
+  if (wk) { const x = put(wk, wk === 'carousel' ? {} : {}); if (wk === 'carousel') setTimeout(() => PhotoPick.open(x.id, 'add'), 300); return `Added ${WIDGETS.info[wk].e} ${WIDGETS.info[wk].name}. ${TAP} it, then ✏️ to change the words, colour, size and what a tap does.`; }
   const gk = window.GAMES && GAMES.match(t);
   if (gk && /\b(add|make|put|want|need|give|show|create|build|turn|play)\b/.test(t) && !/\b(bigger|smaller|colou?r|move|delete|remove|hide|rename)\b/.test(t)) {
     const v = GAMES.info[gk]; put(gk, {}, /\b(this|it)\b/.test(t)); return `Here's ${v.e} ${v.name}. It's ready to play with real data. Try it!`;
@@ -1014,16 +1022,19 @@ const AI = {
 };
 // What the AI sees: the app without photos, each box with its size.
 function compactApp() {
-  const box = x => { const o = {}; for (const [k, v] of Object.entries(x)) { if (k === 'src') { if (v) o.photo = 'chosen'; continue; } if (k === 'w' || k === 'ht' || v === '' || v == null) continue; o[k] = v; } o.w = wOf(x); o.rows = hOf(x); return o; };
+  const box = x => { const o = {}; for (const [k, v] of Object.entries(x)) { if (k === 'src') { if (v) o.photo = 'chosen'; continue; } if (k === 'pics') { o.photos = (v || []).length; continue; } if (k === 'alt' || k === 'credit') continue; if (k === 'w' || k === 'ht' || v === '' || v == null) continue; o[k] = v; } o.w = wOf(x); o.rows = hOf(x); return o; };
   return { name: state.name, theme: state.theme, pal: state.pal || 'classic', currentPage: cur().id, selectedBox: sel || null, pages: state.screens.map(s => ({ id: s.id, title: s.title, boxes: s.sections.map(box) })) };
 }
-const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'place', 'units', 'cases', 'otherwise'], weather: ['title', 'place', 'view', 'units', 'color'], chart: ['title', 'data', 'range', 'place', 'units', 'color'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], due: ['title'], news: ['topic', 'title'], today: ['title', 'place'], countdown: ['label', 'emoji', 'date'], empty: [] };
+const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'place', 'units', 'cases', 'otherwise'], weather: ['title', 'place', 'view', 'units', 'color'], chart: ['title', 'data', 'range', 'place', 'units', 'color'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], due: ['title'], news: ['topic', 'title'], today: ['title', 'place'], countdown: ['label', 'emoji', 'date'], empty: [],
+  ring: ['shape', 'label', 'value', 'max', 'unit', 'sub', 'emoji'], streak: ['title', 'emoji', 'button', 'unit', 'start'], level: ['title', 'rank', 'max', 'step', 'xp', 'emoji'], leader: ['title', 'items'], spin: ['title', 'options'], dice: ['title', 'sides'], coin: ['title', 'heads', 'tails'], mood: ['title', 'options'], flash: ['title', 'items'], quote: ['text', 'by', 'title', 'emoji'], clock: ['title', 'items'], carousel: ['title', 'q'] };
+PROPKEYS.image.push('q');
+const ANYKEYS = ['color', 'st', 'pad', 'rad', 'anim', 'tap']; // every box can have these
 const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : (COLORS[String(v || '').toLowerCase()] || '');
 const looks = o => o && typeof o === 'object' ? { say: clip(o.say, 60), emoji: clip(o.emoji, 8), color: hex(o.color) } : null;
 // Only known settings get through, each checked and kept in range.
 function cleanProps(type, p, ref) {
   const out = {};
-  for (const k of PROPKEYS[type] || []) {
+  for (const k of new Set([...(PROPKEYS[type] || []), ...ANYKEYS])) {
     if (!(k in p)) continue; let v = p[k];
     if (k === 'color' || k === 'busColor') v = hex(v) || null;
     else if (k === 'sz' || k === 'busSize') v = clamp(+v || 1, .6, 2.6);
@@ -1050,6 +1061,13 @@ function cleanProps(type, p, ref) {
     else if (k === 'cases') v = (Array.isArray(v) ? v : []).slice(0, 6).map(c => ({ op: ['>', '>=', '<', '<=', '='].includes(c && c.op) ? c.op : '>', value: +(c && c.value) || 0, ...looks(c) }));
     else if (k === 'otherwise') v = looks(v);
     else if (k === 'route') v = v ? clip(v, 12) : null;
+    else if (k === 'st') v = ['glass', 'grad', 'outline', 'clear'].includes(v) ? v : '';
+    else if (k === 'pad') v = ['tight', 'roomy'].includes(v) ? v : '';
+    else if (k === 'rad') v = ['sq', 'round'].includes(v) ? v : '';
+    else if (k === 'anim') v = ['pop', 'bounce', 'glow', 'float'].includes(v) ? v : '';
+    else if (k === 'shape') v = ['ring', 'bar', 'gauge', 'number'].includes(v) ? v : 'ring';
+    else if (['value', 'max', 'start', 'xp', 'sides'].includes(k)) v = Number.isFinite(+v) ? +v : 0;
+    else if (k === 'tap') { const d = v && typeof v === 'object' ? v : {}; const what = ['page', 'own', 'full', 'pop', 'link'].includes(d.do) ? d.do : ''; v = what ? { do: what, to: what === 'page' ? (ref[d.to] || (scrById(d.to) ? d.to : (state.screens.find(q => q.title.toLowerCase() === String(d.to || '').toLowerCase()) || {}).id || null)) : null, text: clip(d.text, 300), title: clip(d.title, 60), url: /^https:\/\//i.test(d.url || '') ? clip(d.url, 300) : '' } : null; }
     else v = clip(v, k === 'prompt' ? 600 : k === 'text' ? 500 : 120);
     out[k] = v;
   }
@@ -1099,6 +1117,7 @@ function applyOps(ops) {
       else if (o.op === 'try') tryIt = true;
     } catch (err) { console.warn('Skipped a change', o, err); }
   }
+  for (const q of state.screens.slice()) for (const y of q.sections) { if (y.tap && y.tap.do === 'own' && !(y.tap.own && scrById(y.tap.own))) EditPanel.setTap(y, 'own'); if (y.q) PhotoPick.fill(y); }
   if (goTo && goTo !== state.cur) { editor.hist = []; state.cur = goTo; sel = null; }
   const changed = JSON.stringify(state) !== before;
   if (!changed) undoStack.pop();
@@ -1191,6 +1210,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = fals
 // ---------- Side tools: Add / Look / Help ----------
 // ---------- Toolbar: every tool, one tap each ----------
 const TOOLS = [
+  ...(window.WIDGETS ? WIDGETS.tools.slice(0, 1) : []),
   { e: '✏️', l: 'Words', items: [
     { e: '🏷️', l: 'Big title', d: 'Big words, like a sign', t: 'hero', p: { title: 'My title', text: '' } },
     { e: '📝', l: 'Words', d: 'A sentence or two', t: 'text' },
@@ -1199,7 +1219,8 @@ const TOOLS = [
     { e: '💡', l: 'Tip card', d: 'A helpful tip', t: 'card', p: { emoji: '💡', title: 'Tip' } },
     { e: '⚠️', l: 'Warning card', d: 'Something to watch out for', t: 'card', p: { emoji: '⚠️', title: 'Watch out!', color: '#e5383b' } }] },
   { e: '🖼️', l: 'Pictures', items: [
-    { e: '📷', l: 'Photo', d: 'A picture from your device', t: 'image' },
+    { e: '📷', l: 'Insert photo', d: 'Camera, your device, or search pictures', t: 'image', pick: true },
+    { e: '🖼️', l: 'Swipe photos', d: 'Photos you swipe through', t: 'carousel', pick: true },
     { e: '🖼️', l: 'Big photo', d: 'A tall picture', t: 'image', p: { h: 2 } },
     { e: '😎', l: 'Sticker', d: 'A big emoji that bounces', t: 'sticker' },
     { e: '🚀', l: 'Rocket sticker', d: 'Zoom!', t: 'sticker', p: { emoji: '🚀' } },
@@ -1218,6 +1239,7 @@ const TOOLS = [
     { e: '⚡', l: '10 sec timer', d: 'Super fast', t: 'timer', p: { secs: 10 } },
     { e: '⏱️', l: '30 sec timer', d: 'Hurry up!', t: 'timer', p: { secs: 30 } },
     { e: '⏳', l: '1 min timer', d: 'A full minute', t: 'timer', p: { secs: 60 } }] },
+  ...(window.WIDGETS ? WIDGETS.tools.slice(1) : []),
   { e: '🙋', l: 'Class', items: [
     { e: '🗳️', l: 'Vote', d: 'Everyone picks an answer', t: 'poll', p: { question: 'What do you like best?', options: ['', '', ''] } },
     { e: '👍', l: 'Yes or no', d: 'A quick vote', t: 'poll', p: { question: 'Do you agree?', options: ['Yes', 'No'] } },
@@ -1271,7 +1293,7 @@ const PAGE_TPLS = {
   vote: { title: 'Vote', btn: 'Vote now', secs: [{ type: 'poll', question: 'What do you think?', options: ['', '', ''] }] },
   facts: { title: 'Facts', btn: 'Fun facts', secs: [{ type: 'card', emoji: '🌍', title: 'Fact 1', text: '' }, { type: 'card', emoji: '🚀', title: 'Fact 2', text: '' }, { type: 'card', emoji: '🐙', title: 'Fact 3', text: '' }] }
 };
-const mkSec = (type, p = {}) => type === 'empty' ? emptySec() : Object.assign({ id: uid(), type }, SMALL.has(type) ? { w: 2 } : {}, defaults(type), JSON.parse(JSON.stringify(p)));
+const mkSec = (type, p = {}) => type === 'empty' ? emptySec() : Object.assign({ id: uid(), type }, SMALL.has(type) ? { w: 2 } : {}, window.WIDGETS && WIDGETS.sizes[type] ? { w: WIDGETS.sizes[type] } : {}, defaults(type), JSON.parse(JSON.stringify(p)));
 // A new box fills the empty box you picked, goes under the box you picked, or else fills the first empty box (or goes at the bottom).
 function placeSec(box) {
   const a = cur().sections, x = a.find(y => y.id === sel);
@@ -1291,9 +1313,9 @@ function useTool(it) {
   } else if (it.newPage) {
     const ns = addScreen(); placeSec(mkSec('button', { label: 'Next', to: ns.id }));
     msg = `Added a button that opens “${ns.title}”. Tap the button's words to rename it.`;
-  } else { const b = mkSec(it.t, it.p); if (it.w) b.w = it.w; placeSec(b); msg = `Added: ${it.l}. ${TAP} it to change it.`; }
+  } else { const b = mkSec(it.t, it.p); if (it.w) b.w = it.w; placeSec(b); msg = `Added: ${it.l}. ${TAP} it, then ✏️ to change anything.`; if (it.pick) setTimeout(() => PhotoPick.open(b.id, it.t === 'carousel' ? 'add' : 'set'), 80); }
   render(); save(); checkEmpty(); suggest(); markDid('add'); markDid(it.t || 'button');
-  toast(msg); closeTray();
+  if (!it.pick) toast(msg); closeTray();
 }
 let trayOpen = null;
 function renderTools() {
