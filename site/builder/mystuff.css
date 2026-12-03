@@ -144,3 +144,4 @@
 .msSign button.on{background:var(--accent);color:var(--aInk,#111)}
 .msAdd .msAmt{flex:0 0 64px}
 .msTx>b{font:700 13px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.sec:has(> .wFullBtn) .gHead{padding-right:36px}

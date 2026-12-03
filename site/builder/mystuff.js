@@ -151,7 +151,7 @@
       const load = () => {
         const k = pick(); team = k;
         body.innerHTML = `<div class="chipRow pdTopics msTeams">${TEAMS.map(([v, l]) => `<button type="button" data-t="${v}" class="${v === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="msScores"><p class="gAsk">Loading scores…</p></div>`;
-        const sel = body.querySelector('.msTeams .on'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+        const sel = body.querySelector('.msTeams .on'); if (sel) { const row = sel.parentElement; requestAnimationFrame(() => { row.scrollLeft = Math.max(0, sel.offsetLeft - row.offsetLeft - 8); }); }
         on(body, '.msTeams button', b => { if (scr.mode === 'edit') { const y = findSec(x.id); if (y) { checkpoint(); y.team = b.dataset.t; save(); } } else store.set('ms-team-' + x.id, b.dataset.t); load(); });
         const box = body.querySelector('.msScores');
         cached('ms-sp-' + k, 60 * 1000, () => feed({ kind: 'sports', team: k })).then(d => {

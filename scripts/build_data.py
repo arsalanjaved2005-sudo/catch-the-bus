@@ -217,7 +217,8 @@ def write_arrivals(folder, z, routes, trips, stops, tu, vp, now):
             for sid, s in stops.items() if s.get("stop_lat") and s.get("stop_lon") and s.get("location_type", "0") in ("", "0")]
     with open(os.path.join(folder, "stops.json"), "w") as fh:
         json.dump({"stops": keep}, fh, separators=(",", ":"))
-    print(f"arrivals for {len(by_stop)} stops from {len(active)} live trips, {len(keep)} stops listed")
+    tu_n = sum(1 for e in tu.entity if e.HasField("trip_update"))
+    print(f"arrivals for {len(by_stop)} stops from {len(active)} live trips ({tu_n} trip updates, {len(seq_now)} buses), {len(keep)} stops listed")
 
 
 if __name__ == "__main__":
