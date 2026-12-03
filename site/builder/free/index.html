@@ -26,6 +26,7 @@
     <p class="fhBrand"><a href="../" class="fhBack">← App Builder</a><span class="fhPill">New · Free design</span></p>
     <h1>Design it your way</h1>
     <p class="fhSay">Put text, shapes, pictures and live widgets anywhere you like. Change every font, size and colour.</p>
+    <form id="fhAi" class="fhAi" autocomplete="off"><input id="fhAiIn" maxlength="600" placeholder="Describe your app… like “a page about my soccer team”" aria-label="Describe your app and the AI designs it"><button class="fBtn aiBtn"><span class="spk">✨</span><span>Design it</span></button></form>
     <h2>Start something new</h2>
     <div id="fhNew" class="fhGrid"></div>
     <div id="fhMineWrap" hidden><h2>My designs</h2><div id="fhMine" class="fhGrid"></div></div>
@@ -39,6 +40,7 @@
     <button id="fHome" class="fBtn icon" title="My designs" aria-label="My designs"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <input id="fName" class="fName" aria-label="App name" maxlength="40">
     <span id="fSaved" class="fSaved" aria-live="polite"></span>
+    <button id="fAiBtn" class="fBtn aiBtn" title="Tell the AI what to design"><span class="spk">✨</span><span>AI designer</span></button>
     <div class="fTopR">
       <button id="fUndo" class="fBtn icon" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button id="fRedo" class="fBtn icon" title="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -51,6 +53,15 @@
   <main id="fWork" class="fWork">
     <div id="fBoardWrap" class="fBoardWrap"><div id="fBoard" class="fBoard"><div id="fBg" class="fBg"></div><div id="fEls" class="fEls"></div><div id="fSel" class="fSelL"></div></div></div>
   </main>
+  <aside id="fAi" class="fAi" aria-label="AI designer" hidden>
+    <div class="aiHead"><b><span class="spk">✨</span> AI designer</b><span id="aiLeft" class="aiLeft"></span><button class="fBtn icon sm" id="aiX" aria-label="Close">✕</button></div>
+    <div id="aiMsgs" class="aiMsgs" aria-live="polite"></div>
+    <div id="aiChips" class="aiChips"></div>
+    <form id="aiForm" class="aiForm" autocomplete="off">
+      <textarea id="aiIn" rows="2" maxlength="600" placeholder="Tell me what to make, in any words" aria-label="Tell the AI what to design"></textarea>
+      <div class="aiRow"><button type="button" id="aiMic" class="fBtn icon" aria-label="Talk instead of typing" hidden>🎤</button><span id="aiSelNote" class="aiSelNote"></span><button class="fBtn primary" id="aiGo"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Go</button></div>
+    </form>
+  </aside>
   <div id="fZoom" class="fZoom"><button data-z="-" aria-label="Zoom out">−</button><button data-z="fit" id="fZv">100%</button><button data-z="+" aria-label="Zoom in">+</button></div>
 </div>
 
@@ -75,5 +86,6 @@
 <script src="../mystuff.js"></script>
 <script src="../live.js"></script>
 <script src="free.js"></script>
+<script src="free-ai.js"></script>
 </body>
 </html>

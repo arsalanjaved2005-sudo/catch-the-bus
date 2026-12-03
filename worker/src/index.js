@@ -1,13 +1,14 @@
 // AI helper for the App Builder.
 // A tiny private server: it keeps the Claude API key secret, checks daily limits, and talks to Claude.
 //   POST /build  { device, message, app, history }  -> { reply, question, choices, ops, left }
+//   POST /design { device, message, design, history } -> { reply, ops, left }   (Free design; shares the build limits)
 //   POST /ask    { device, prompt, input, appName }  -> { answer, left }
 //   POST /feed   { device, kind: news|canvas|cal|rss|sports|prices|daily, ... } -> { items }   (passed through, never saved)
 //   POST /today  { device, due, news, weather, hour } -> { summary, left }
 //   GET  /       -> { ok, model }
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
-import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM } from './prompt.js';
+import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM, DESIGN_SYSTEM } from './prompt.js';
 import { getNews, getCanvas } from './feeds.js';
 import { getFeed, getTopic, getSports, getPrices, getDaily } from './more.js';
 
@@ -49,6 +50,21 @@ const BUILD_SCHEMA = {
     ops: { type: 'array', items: { anyOf: OP_SHAPES } }
   }
 };
+
+// Free design: things go anywhere on a page, so the changes are about places, sizes and looks.
+const DESIGN_OPS = [
+  opShape('add', { kind: { type: 'string', enum: ['text', 'shape', 'image', 'widget'] }, id: str, page: str, x: int, y: int, w: int, h: int, html: str, props: str, wt: str, wprops: str, pic: str }),
+  opShape('change', { id: str, props: str, wprops: str }),
+  opShape('remove', { id: str }),
+  opShape('order', { id: str, how: { type: 'string', enum: ['front', 'back', 'up', 'down'] } }),
+  opShape('bg', { page: str, color: str, color2: str, angle: int, pic: str, dim: int }),
+  opShape('addPage', { id: str, name: str }),
+  opShape('renamePage', { page: str, name: str }),
+  opShape('goPage', { page: str }),
+  opShape('clearPage', { page: str }),
+  opShape('name', { name: str })
+];
+const DESIGN_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'ops'], properties: { reply: str, ops: { type: 'array', items: { anyOf: DESIGN_OPS } } } };
 
 // ---------- Daily limits (one small Durable Object keeps the counts) ----------
 export class Limits extends DurableObject {
@@ -158,6 +174,28 @@ async function build(body, env, client) {
   return { status: 200, data: { reply: clip(out.reply, 600), question: clip(out.question, 300), choices: (out.choices || []).slice(0, 4).map(c => clip(c, 60)), ops: (out.ops || []).slice(0, 40) } };
 }
 
+async function design(body, env, client) {
+  const message = clip(body.message, 600).trim();
+  if (!message) return { status: 400, data: { error: 'empty' } };
+  const d = JSON.stringify(body.design ?? {}).slice(0, 30000);
+  const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
+    .map(h => `${h.who === 'me' ? 'Student' : 'You'}: ${clip(h.text, 300)}`).join('\n');
+  const user = `${history ? `Recent chat:\n${history}\n\n` : ''}The design right now:\n${d}\n\nThe student says: ${message}`;
+  const res = await client.messages.create({
+    model: env.MODEL || 'claude-haiku-5-5',
+    max_tokens: 8000,
+    cache_control: { type: 'ephemeral' },
+    system: DESIGN_SYSTEM,
+    output_config: { effort: env.BUILD_EFFORT || 'low', format: { type: 'json_schema', schema: DESIGN_SCHEMA } },
+    messages: [{ role: 'user', content: user }]
+  });
+  if (res.stop_reason === 'refusal') return { status: 200, data: { reply: "I can't help with that one. Want to design something fun instead?", ops: [] } };
+  if (res.stop_reason === 'max_tokens') return { status: 200, data: { reply: 'That was a lot at once! Try asking for one or two things at a time.', ops: [] } };
+  let out;
+  try { out = JSON.parse(textOf(res)); } catch { return { status: 502, data: { error: 'bad_output' } }; }
+  return { status: 200, data: { reply: clip(out.reply, 600), ops: (out.ops || []).slice(0, 60) } };
+}
+
 async function ask(body, env, client) {
   const input = clip(body.input, 400).trim();
   const job = clip(body.prompt, 600).trim() || 'Answer the question in a friendly way.';
@@ -205,7 +243,7 @@ export default {
       if (!lim.ok) return json({ error: 'limit', pics: [] }, 429, h);
       try { return json(await pics(url, env), 200, { ...h, 'Cache-Control': 'public, max-age=3600' }); } catch { return json({ pics: [], error: 'offline' }, 502, h); }
     }
-    if (req.method !== 'POST' || !['/build', '/ask', '/feed', '/today'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
+    if (req.method !== 'POST' || !['/build', '/design', '/ask', '/feed', '/today'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
     if (Number(req.headers.get('Content-Length') || 0) > 260000) return json({ error: 'too_big' }, 413, h);
 
     let body;
@@ -227,12 +265,12 @@ export default {
     }
 
     if (!env.ANTHROPIC_API_KEY) return json({ error: 'not_set_up' }, 503, h);
-    const lim = await limit(env, req, body.device, kind);
+    const lim = await limit(env, req, body.device, kind === 'design' ? 'build' : kind); // Free design shares the 40 building turns a day
     if (!lim.ok) return json({ error: 'limit', left: 0 }, 429, h);
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 45000 });
     try {
-      const r = kind === 'ask' ? await ask(body, env, client) : kind === 'today' ? await today(body, env, client) : await build(body, env, client);
+      const r = kind === 'ask' ? await ask(body, env, client) : kind === 'design' ? await design(body, env, client) : kind === 'today' ? await today(body, env, client) : await build(body, env, client);
       return json({ ...r.data, left: lim.left }, r.status, h);
     } catch (e) {
       if (e instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 503, h);
