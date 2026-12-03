@@ -218,3 +218,126 @@
 .gTile{padding:8px}
 .gBars{height:54px}
 .s-quiz .qMap{height:180px}
+
+/* ======================================================================
+   PHONE-SIZE PASS: real phone-app density for every game and data box
+   ====================================================================== */
+.gHead{padding:9px 12px 4px;font-size:13.5px;gap:6px}
+.gHead small{font-size:10.5px}
+.gBody{padding:6px 0 0}
+.gAsk{margin:0 12px 8px;font-size:13px;line-height:1.35}
+.gNote{margin:0 12px 8px;font-size:10.5px}
+.gAskBig{padding:0 12px 6px;font-size:16px}
+.gMap{height:150px}
+.gMap.tall{height:170px}
+.gMap.big{height:360px}
+.gExpand{width:28px;height:28px;min-height:28px;font-size:15px;right:6px;top:6px}
+.liveChip{font-size:10.5px;padding:3px 8px;left:8px;top:8px}
+.gTip{font-size:11px;bottom:6px;left:6px;right:6px}
+.gRingBox{margin:2px auto 6px}
+.gRingTxt .e{font-size:18px;margin-bottom:2px}
+.gRingTxt small{font-size:9px;margin-top:3px}
+.gTiles{margin:0 12px 8px;gap:6px}
+.gTile{padding:6px 8px;border-radius:12px}
+.gTile span{font-size:9px}
+.gTile b,.t-pulse .gTile b{font-size:16px;margin-top:1px}
+.gTile i{height:4px;margin-top:5px}
+.gChart{margin:0 12px 8px;padding:8px 10px;border-radius:12px}
+.gChart .hd{font-size:9px}
+.gBars{height:38px;margin-top:6px;gap:2px}
+.gBarLbl{font-size:9.5px;margin-top:3px}
+.gList{margin:0 12px 8px;border-radius:12px}
+.gItem{padding:6px 10px;gap:9px}
+.gItem b{font-size:13px}
+.gItem small{font-size:11px}
+.gBadge{width:32px;height:32px;border-radius:10px;font-size:12.5px}
+.gResult{margin:0 12px 8px;padding:8px 10px;border-radius:12px}
+.gResult b{font-size:14px}
+.gResult span,.gResult p{font-size:12.5px}
+.gResult .stars{font-size:18px}
+.clueList{margin:0 12px 8px;gap:4px}
+.clueList li{padding:6px 9px;font-size:12.5px;border-radius:10px;gap:8px}
+.clueList .e{font-size:14px}
+.opts{gap:6px;padding:0 12px 10px}
+.opts button,.opts.small button{min-height:40px;font-size:14px;border-radius:12px}
+.opts.hcBtns button{min-height:44px;font-size:15px}
+.qNext{margin:0 12px 10px;width:calc(100% - 24px);min-height:40px;font-size:14px;border-radius:12px}
+.qEnd{padding:8px 12px}
+.qEnd p{margin:0 0 8px;font-size:13px}
+.chipRow{margin:0 12px 8px;gap:5px}
+.chipRow button{min-height:28px;padding:0 10px;font-size:11.5px}
+.tipList{margin:0 12px 8px;gap:4px}
+.tipList li{padding:6px 9px;font-size:12.5px;border-radius:10px}
+.why{margin:0 12px 6px;font-size:12.5px}
+.gRows{margin:0 12px 8px;gap:4px}
+.gRow{padding:6px 9px;font-size:12.5px;border-radius:10px}
+.gRow .dist,.gRow b{font-size:11.5px}
+.gGuess{margin:0 12px 10px;gap:6px}
+.gGuess input,.gGuess button{min-height:40px;font-size:14px}
+.hcStreak{margin:0 12px 8px;padding:5px 10px;gap:8px;border-radius:14px}
+.hcStreak .gRingTxt b{font-size:15px}
+.hcStreak b{font-size:13px}
+.hcStack{margin:0 12px 8px}
+.hcBig{min-height:84px;padding:9px 12px;border-radius:18px}
+.hcBig .fl{font-size:22px;top:8px;right:10px}
+.hcBig .w{font-size:11px}
+.hcBig .t{font-size:40px}
+.hcBig .n{font-size:14px;margin-top:2px}
+.hcBig .c{font-size:11px;right:12px;bottom:10px}
+.vs2{width:34px;height:34px;margin:-13px 0;font-size:11px;border-width:2px}
+.wxBig{margin:0 12px 8px;gap:2px 10px}
+.wxBig .e{font-size:34px}
+.wxBig .t{font-size:44px}
+.wxBig .d{font-size:11.5px}
+.wxBig .d b{font-size:13.5px}
+.gRings{width:124px;height:124px;margin:2px auto 8px}
+.gRingMid{font-size:16px}
+.gPlus{min-height:30px;min-width:44px;padding:0 10px;font-size:13px}
+.cdEdit{margin:0 12px 8px}
+.cdEdit input{min-height:36px;font-size:13px}
+.flagStage{min-height:96px;margin:0 12px 8px;border-radius:14px}
+.flagStage .flagEmoji{font-size:64px}
+.flagTimer{top:5px;right:5px}
+.flagTimer .gRingTxt b{font-size:15px}
+.gTiles.iss b{font-size:15px}
+
+/* Heroes and number tiles in the new looks: phone-sized */
+.t-pulse .s-hero,.t-bright .s-hero,.t-glass .s-hero{padding:12px 14px}
+.t-pulse .s-hero h2,.t-bright .s-hero h2,.t-glass .s-hero h2{font-size:21px}
+.t-pulse .s-hero .emo,.t-bright .s-hero .emo,.t-glass .s-hero .emo{font-size:22px;margin-bottom:4px}
+.t-pulse .s-hero p,.t-bright .s-hero p,.t-glass .s-hero p{font-size:13px;margin-top:3px}
+.t-pulse .s-tile .big{font-size:calc(28px * var(--sz,1))}
+.t-pulse .s-tile,.t-bright .s-tile,.t-glass .s-tile{padding:10px 12px;gap:8px}
+.t-pulse .s-card,.t-bright .s-card,.t-glass .s-card{padding:12px}
+.t-pulse .s-card h3,.t-bright .s-card h3,.t-glass .s-card h3{font-size:15px}
+.t-pulse .s-card p,.t-bright .s-card p,.t-glass .s-card p{font-size:13px}
+.t-pulse .s-card .emo,.t-bright .s-card .emo,.t-glass .s-card .emo{font-size:20px;margin-bottom:3px}
+.tRing,.s-timer[data-w="1"] .tRing,.s-timer[data-w="2"] .tRing{width:40px;height:40px}
+.t-bright .card{box-shadow:0 4px 0 var(--cLine);border-width:2.5px;border-radius:18px}
+.t-pulse .card,.t-glass .card{border-radius:18px}
+
+/* ---------- Mini mode: data boxes 1-2 squares wide show just the key number ---------- */
+.sec[data-w="1"] .gHead small,.sec[data-w="2"] .gHead small{display:none}
+.sec[data-w="1"] .gHead,.sec[data-w="2"] .gHead{font-size:12px;padding:8px 10px 2px}
+:is(.s-air,.s-wxnow,.s-daylight,.s-countdown)[data-w="1"] :is(.gTiles,.gChart,.gAsk,.chipRow,.tipList,.why,.gNote,.gResult,.cdEdit),
+:is(.s-air,.s-wxnow,.s-daylight,.s-countdown)[data-w="2"] :is(.gTiles,.gChart,.gAsk,.chipRow,.tipList,.why,.gNote,.gResult,.cdEdit){display:none}
+:is(.s-air,.s-daylight,.s-countdown)[data-w="2"] .gRingBox{--rs:96px!important;margin:4px auto 8px}
+:is(.s-air,.s-daylight,.s-countdown)[data-w="1"] .gRingBox{--rs:64px!important;margin:2px auto 6px}
+:is(.s-air,.s-daylight,.s-countdown)[data-w="1"] .gRingTxt :is(small,.e){display:none}
+.s-wxnow[data-w="2"] .wxBig{grid-template-columns:1fr;justify-items:center;text-align:center;margin:2px 8px 8px}
+.s-wxnow[data-w="2"] .wxBig .e{grid-row:auto;font-size:24px}
+.s-wxnow[data-w="2"] .wxBig .t{font-size:36px}
+.s-wxnow[data-w="2"] .wxBig .d{grid-column:1;font-size:10.5px}
+.s-wxnow[data-w="2"] .wxBig .d{font-size:0}
+.s-wxnow[data-w="2"] .wxBig .d b{font-size:13px;color:var(--sInk)}
+.s-wxnow[data-w="1"] .wxBig{grid-template-columns:1fr;justify-items:center;margin:2px 4px 6px}
+.s-wxnow[data-w="1"] .wxBig :is(.e,.d){display:none}
+.s-wxnow[data-w="1"] .wxBig .t{font-size:26px}
+.s-goals[data-w="2"] .gRings{width:96px;height:96px}
+.s-goals[data-w="2"] .gRingLayer{transform:translate(-50%,-50%) scale(.775)}
+.s-goals[data-w="2"] .gNote,.s-goals[data-w="2"] .gItem small{display:none}
+.s-goals[data-w="2"] .gItem{padding:4px 8px;gap:6px}
+.s-goals[data-w="2"] .gBadge{width:24px;height:24px;font-size:11px;border-radius:7px}
+.s-goals[data-w="2"] .gPlus{min-width:34px;min-height:26px;padding:0 6px;font-size:11.5px}
+.s-daylight[data-w="2"] .gRingTxt b{font-size:19px}
+.s-daylight[data-w="2"] .gRingTxt small{font-size:8px;letter-spacing:.06em}

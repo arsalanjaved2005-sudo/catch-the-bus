@@ -25,7 +25,7 @@ const NAME = { empty: 'Empty box', hero: 'Title', card: 'Info card', check: 'Che
 const CARD = new Set(['map', 'list', 'quiz', 'timer', 'score', 'stat', 'image', 'hero', 'card', 'check', 'poll', 'rule', 'ask']);
 // Each page is a grid 4 squares wide. w = squares across, ht = rows tall. Some boxes need room.
 const MINW = { map: 2, list: 2, quiz: 4, check: 2, poll: 2, hero: 2, ask: 2 };
-if (window.GAMES) for (const t in GAMES.types) MINW[t] = 4; // world games need the full width
+if (window.GAMES) for (const t in GAMES.types) MINW[t] = (GAMES.info[t] && GAMES.info[t].minCols) || 4; // most world games need the full width; small data boxes can be 2 wide
 Object.assign(MINW, { weather: 2, chart: 2 });
 const SMALL = new Set(['timer', 'score', 'stat', 'sticker']);
 const SIZES = [['Small', 1, 1], ['Wide', 2, 1], ['Long', 3, 1], ['Full row', 4, 1], ['Tall', 1, 2], ['Big', 2, 2], ['Huge', 4, 2]];
