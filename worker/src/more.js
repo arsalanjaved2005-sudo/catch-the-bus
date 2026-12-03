@@ -64,7 +64,7 @@ export async function getTopic(q) {
         // Bing wraps each link in its own click counter: keep the real article link
         try { const u = new URL(it.link); const real = u.hostname.endsWith('bing.com') && u.searchParams.get('url'); if (real && /^https?:/.test(real)) it.link = real; } catch {}
         return it;
-      });
+      }).filter(it => /^https?:/.test(it.link || '')); // a story with no real web link can't be opened
       if (items.length) return ok({ name: q, items });
     } catch {}
   }
