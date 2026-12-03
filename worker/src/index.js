@@ -2,15 +2,16 @@
 // A tiny private server: it keeps the Claude API key secret, checks daily limits, and talks to Claude.
 //   POST /build  { device, message, app, history }  -> { reply, question, choices, ops, left }
 //   POST /ask    { device, prompt, input, appName }  -> { answer, left }
-//   POST /feed   { device, kind: 'news', topic } | { device, kind: 'canvas', link } -> { items }   (passed through, never saved)
+//   POST /feed   { device, kind: news|canvas|cal|rss|sports|prices|daily, ... } -> { items }   (passed through, never saved)
 //   POST /today  { device, due, news, weather, hour } -> { summary, left }
 //   GET  /       -> { ok, model }
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM } from './prompt.js';
 import { getNews, getCanvas } from './feeds.js';
+import { getFeed, getSports, getPrices, getDaily } from './more.js';
 
-const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'wxnow', 'daylight', 'goals', 'countdown', 'flags', 'due', 'news', 'today',
+const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'wxnow', 'daylight', 'goals', 'countdown', 'flags', 'due', 'news', 'today', 'cal', 'feed', 'sports', 'stocks', 'daily', 'busstop', 'todo', 'water', 'sleep', 'habits', 'study', 'money',
   'ring', 'streak', 'level', 'leader', 'spin', 'dice', 'coin', 'mood', 'flash', 'quote', 'clock', 'carousel', 'empty'];
 
 // One shape per kind of change, so the AI fills in exactly the fields that change needs.
@@ -93,7 +94,7 @@ async function limit(env, req, device, kind) {
   const dev = clip(device, 40).replace(/[^\w-]/g, '') || 'anon';
   const perDevice = kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : kind === 'today' ? num(env.TODAY_PER_DEVICE, 8) : kind === 'feed' ? num(env.FEED_PER_DEVICE, 300) : kind === 'pics' ? num(env.PICS_PER_DEVICE, 150) : num(env.BUILD_PER_DEVICE, 40);
   const perIp = num(env.PER_NETWORK, 1500); // a whole school can share one network
-  const total = kind === 'feed' ? num(env.FEED_TOTAL_PER_DAY, 8000) : num(env.TOTAL_PER_DAY, 3000); // protects the bill (feeds cost no AI)
+  const total = kind === 'feed' ? num(env.FEED_TOTAL_PER_DAY, 15000) : num(env.TOTAL_PER_DAY, 3000); // protects the bill (feeds cost no AI)
   const stub = env.LIMITS.get(env.LIMITS.idFromName('all'));
   if (kind === 'pics') return stub.take([`pics|d|${dev}`, `pics|ip|${ip}`, 'pics|total'], [perDevice, perIp * 4, total * 10]); // picture searches cost nothing, so they get their own counts
   const pool = kind === 'feed' ? 'feed|' : '';
@@ -157,9 +158,10 @@ async function today(body, env, client) {
   const due = list(body.due, 12).map(d => `- ${clip(d.title, 120)}${d.course ? ` (${clip(d.course, 40)})` : ''}, ${clip(d.whenText || d.when, 40)}`).join('\n');
   const news = list(body.news, 5).map(n => `- ${clip(n.title, 160)}${n.source ? ` (${clip(n.source, 20)})` : ''}`).join('\n');
   const weather = clip(body.weather, 200);
-  if (!due && !news && !weather) return { status: 400, data: { error: 'empty' } };
+  const extra = list(body.extra, 12).map(x => `- ${clip(x, 140)}`).join('\n');
+  if (!due && !news && !weather && !extra) return { status: 400, data: { error: 'empty' } };
   const hour = Math.max(0, Math.min(23, parseInt(body.hour, 10) || 8));
-  const user = `Time of day: ${hour}:00\n\nDue soon:\n${due || '(nothing linked)'}\n\nWeather: ${weather || '(not shown)'}\n\nHeadlines:\n${news || '(none)'}`;
+  const user = `Time of day: ${hour}:00\n\nDue soon:\n${due || '(nothing linked)'}\n\nWeather: ${weather || '(not shown)'}\n\nHeadlines:\n${news || '(none)'}${extra ? `\n\nAlso on their dashboard:\n${extra}` : ''}`;
   const res = await client.messages.create({
     model: env.MODEL || 'claude-haiku-5-5',
     max_tokens: 700,
@@ -194,7 +196,11 @@ export default {
       const lim = await limit(env, req, body.device, 'feed');
       if (!lim.ok) return json({ error: 'limit', left: 0 }, 429, h);
       try {
-        const r = body.kind === 'canvas' ? await getCanvas(body.link) : await getNews(String(body.topic || ''));
+        const k = body.kind;
+        const r = k === 'canvas' ? await getCanvas(body.link) : k === 'cal' ? await getCanvas(body.link, true)
+          : k === 'rss' ? await getFeed(body.link) : k === 'sports' ? await getSports(String(body.team || ''))
+          : k === 'prices' ? await getPrices(body.symbols, String(body.range || '1m'), env) : k === 'daily' ? await getDaily(String(body.what || ''), env)
+          : await getNews(String(body.topic || ''));
         return json(r.data, r.status, { ...h, 'Cache-Control': 'no-store' });
       } catch { return json({ error: 'offline' }, 502, h); }
     }

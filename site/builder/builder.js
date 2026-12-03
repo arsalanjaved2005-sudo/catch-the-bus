@@ -1028,6 +1028,7 @@ function compactApp() {
 const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'place', 'units', 'cases', 'otherwise'], weather: ['title', 'place', 'view', 'units', 'color'], chart: ['title', 'data', 'range', 'place', 'units', 'color'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], due: ['title'], news: ['topic', 'title'], today: ['title', 'place'], countdown: ['label', 'emoji', 'date'], empty: [],
   ring: ['shape', 'label', 'value', 'max', 'unit', 'sub', 'emoji'], streak: ['title', 'emoji', 'button', 'unit', 'start'], level: ['title', 'rank', 'max', 'step', 'xp', 'emoji'], leader: ['title', 'items'], spin: ['title', 'options'], dice: ['title', 'sides'], coin: ['title', 'heads', 'tails'], mood: ['title', 'options'], flash: ['title', 'items'], quote: ['text', 'by', 'title', 'emoji'], clock: ['title', 'items'], carousel: ['title', 'q'] };
 PROPKEYS.image.push('q');
+if (window.WIDGETS) for (const [k, v] of Object.entries(WIDGETS.info)) if (!PROPKEYS[k] && v.fields) PROPKEYS[k] = v.fields.map(f => f[0]); // newer widgets: their settings are their fields
 const ANYKEYS = ['color', 'st', 'pad', 'rad', 'anim', 'tap']; // every box can have these
 const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : (COLORS[String(v || '').toLowerCase()] || '');
 const looks = o => o && typeof o === 'object' ? { say: clip(o.say, 60), emoji: clip(o.emoji, 8), color: hex(o.color) } : null;
@@ -1278,6 +1279,21 @@ const TOOLS = [
   ...(window.GAMES && GAMES.types.due ? [{ e: '🎓', l: 'My stuff', items: [
     { e: '📚', l: 'Due Soon', d: 'What’s due, from your Canvas', t: 'due' },
     { e: '✨', l: 'Today by AI', d: 'A short AI note about your day', t: 'today' },
+    { e: '🗓️', l: 'Calendar', d: 'Google, Outlook or iPhone calendar', t: 'cal' },
+    { e: '🚏', l: 'Bus stop', d: 'Next buses at your stop', t: 'busstop' },
+    { e: '📈', l: 'Stocks', d: 'Prices with a graph', t: 'stocks' },
+    { e: '₿', l: 'Crypto', d: 'Bitcoin and more, with a graph', t: 'stocks', w: 2, p: { symbols: ['BTC'], span: '5d', title: 'Bitcoin' } },
+    { e: '🏟️', l: 'Sports scores', d: 'Huskies, Seahawks, NBA…', t: 'sports' },
+    { e: '📺', l: 'YouTube, Reddit, blogs', d: 'Newest posts from any site', t: 'feed' },
+    { e: '🔭', l: 'Space picture of the day', d: 'From NASA', t: 'daily', p: { what: 'space' } },
+    { e: '📖', l: 'Word of the day', d: 'A new word every day', t: 'daily', w: 2, p: { what: 'word' } },
+    { e: '💬', l: 'Quote of the day', d: 'Something to think about', t: 'daily', w: 2, p: { what: 'quote' } },
+    { e: '✅', l: 'To-do list', d: 'Add things, tick them off', t: 'todo' },
+    { e: '💧', l: 'Water', d: 'Cups today', t: 'water' },
+    { e: '😴', l: 'Sleep', d: 'Hours of sleep this week', t: 'sleep' },
+    { e: '🔁', l: 'Habits', d: 'Daily habits with streaks', t: 'habits' },
+    { e: '⏱️', l: 'Study timer', d: 'Focus 25, break 5', t: 'study' },
+    { e: '💸', l: 'Money', d: 'Spending and a weekly budget', t: 'money' },
     ...[['humanity', '🤝', 'Humanity news'], ['world', '🌍', 'World news'], ['uw', '🐺', 'UW news'], ['tech', '💻', 'Tech news'], ['climate', '🌱', 'Climate news']].map(([topic, e, l]) => ({ e, l, d: 'Live headlines', t: 'news', p: { topic } }))] }] : []),
   ...(window.GAMES ? [{ e: '🌍', l: 'World', items: Object.entries(GAMES.info).filter(([t]) => !['due', 'news', 'today'].includes(t)).map(([t, v]) => ({ e: v.e, l: v.name, d: v.d, t })) }] : []),
   { e: '📐', l: 'Layout', layout: true, items: [

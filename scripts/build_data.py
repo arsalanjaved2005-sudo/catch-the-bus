@@ -5,7 +5,8 @@ Static part: GTFS schedule zip (route numbers, headsigns, stop names).
 
 Usage: python scripts/build_data.py --static gtfs.zip --out site/data.json
 """
-import argparse, csv, io, json, math, sys, time, urllib.request, zipfile
+import argparse
+import os, csv, io, json, math, sys, time, urllib.request, zipfile
 
 from google.transit import gtfs_realtime_pb2
 
@@ -125,6 +126,7 @@ def main():
     }
     with open(a.out, "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
+    write_arrivals(os.path.dirname(os.path.abspath(a.out)), z, routes, trips, stops, tu, vp, now)
     print(f"{len(buses)} buses in Seattle, {len(out['routes'])} routes, feed time {now}")
     for b in buses[:4]:
         print("  sample:", json.dumps(b))
@@ -132,6 +134,102 @@ def main():
     print(f"  {good} buses have a heading, 2+ next stops and a headsign")
     if not buses:
         sys.exit("no buses found; refusing to publish an empty game")
+
+
+SHARDS = 32
+
+
+def shard(stop_id):
+    # Same as the app: add up the letters of the stop id
+    return sum(ord(c) for c in stop_id) % SHARDS
+
+
+def write_arrivals(folder, z, routes, trips, stops, tu, vp, now):
+    """Predicted bus arrivals at every stop for the next 60 minutes, split into small files so a phone only loads one.
+    Metro's live feed gives each bus's delay; the schedule (stop_times.txt) gives every stop it still has to visit,
+    so arrival = scheduled time + that delay (or Metro's own prediction when it gives one).
+    Also writes the list of stops (id, name, lat, lon) once."""
+    from zoneinfo import ZoneInfo
+    from datetime import datetime
+    tz = ZoneInfo("America/Los_Angeles")
+    seq_now = {}
+    for e in vp.entity:
+        if e.HasField("vehicle") and e.vehicle.trip.trip_id:
+            seq_now[e.vehicle.trip.trip_id] = e.vehicle.current_stop_sequence
+    active = {}
+    for e in tu.entity:
+        if not e.HasField("trip_update"):
+            continue
+        t = e.trip_update
+        tid = t.trip.trip_id
+        if not tid or tid not in trips:
+            continue
+        delay, exact, first = None, {}, None
+        for u in t.stop_time_update:
+            ev = u.arrival if u.HasField("arrival") else (u.departure if u.HasField("departure") else None)
+            if ev is None:
+                continue
+            if first is None:
+                first = u.stop_sequence
+            if delay is None and ev.HasField("delay"):
+                delay = ev.delay
+            if ev.time:
+                exact[u.stop_sequence] = int(ev.time)
+        day = t.trip.start_date or datetime.fromtimestamp(now, tz).strftime("%Y%m%d")
+        base = int(datetime(int(day[:4]), int(day[4:6]), int(day[6:8]), tzinfo=tz).timestamp())
+        active[tid] = {"delay": delay or 0, "exact": exact, "from": seq_now.get(tid, first or 0), "base": base, "late": None if delay is None else round(delay / 60)}
+    # Buses on the road without a live prediction: use the schedule for the stops they still have to visit
+    for e in vp.entity:
+        if not e.HasField("vehicle"):
+            continue
+        v = e.vehicle
+        tid = v.trip.trip_id
+        if not tid or tid in active or tid not in trips:
+            continue
+        day = v.trip.start_date or datetime.fromtimestamp(now, tz).strftime("%Y%m%d")
+        base = int(datetime(int(day[:4]), int(day[4:6]), int(day[6:8]), tzinfo=tz).timestamp())
+        active[tid] = {"delay": 0, "exact": {}, "from": v.current_stop_sequence or 0, "base": base, "late": None}
+    by_stop = {}
+    with z.open("stop_times.txt") as fh:
+        rd = csv.reader(io.TextIOWrapper(fh, encoding="utf-8-sig"))
+        head = next(rd)
+        ti, si, se, ar, de = (head.index(c) for c in ("trip_id", "stop_id", "stop_sequence", "arrival_time", "departure_time"))
+        for row in rd:
+            a = active.get(row[ti])
+            if a is None:
+                continue
+            seq = int(row[se])
+            if seq < a["from"]:
+                continue
+            when = a["exact"].get(seq)
+            if when is None:
+                hms = row[ar] or row[de]
+                if not hms:
+                    continue
+                h, m, s2 = (int(x) for x in hms.split(":"))
+                when = a["base"] + h * 3600 + m * 60 + s2 + a["delay"]
+            if not (now - 60 <= when <= now + 60 * 60):
+                continue
+            trip = trips[row[ti]]
+            route = routes.get(trip.get("route_id", ""), {})
+            name = (route.get("route_short_name") or "").strip()
+            if not name:
+                continue
+            by_stop.setdefault(row[si], []).append([name, (trip.get("trip_headsign") or "").strip(), int(when), a["late"]])
+    files = {}
+    for sid, lst in by_stop.items():
+        lst.sort(key=lambda r: r[2])
+        files.setdefault(shard(sid), {})[sid] = lst[:8]
+    os.makedirs(os.path.join(folder, "arrivals"), exist_ok=True)
+    for n in range(SHARDS):
+        with open(os.path.join(folder, "arrivals", f"{n}.json"), "w") as fh:
+            json.dump({"t": int(now), "stops": files.get(n, {})}, fh, separators=(",", ":"))
+    keep = [[sid, s["stop_name"].strip(), round(float(s["stop_lat"]), 5), round(float(s["stop_lon"]), 5)]
+            for sid, s in stops.items() if s.get("stop_lat") and s.get("stop_lon") and s.get("location_type", "0") in ("", "0")]
+    with open(os.path.join(folder, "stops.json"), "w") as fh:
+        json.dump({"stops": keep}, fh, separators=(",", ":"))
+    tu_n = sum(1 for e in tu.entity if e.HasField("trip_update"))
+    print(f"arrivals for {len(by_stop)} stops from {len(active)} live trips ({tu_n} trip updates, {len(seq_now)} buses), {len(keep)} stops listed")
 
 
 if __name__ == "__main__":

@@ -78,3 +78,10 @@ jobs:
             -d '{"device":"check-after-publish","hour":8,"due":[{"title":"Lab 5","course":"BIO 180","whenText":"today 11:59pm"},{"title":"Essay draft","course":"ENGL 131","whenText":"Friday"}],"weather":"48°F, 80% chance of rain this afternoon","news":[{"title":"Aid convoy reaches families","source":"UN News"}]}')
           echo "$T" | jq .
           echo "$T" | jq -e '.summary | length > 0' > /dev/null
+          P=$(curl -sS -m 30 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"prices","symbols":["AAPL","BTC"],"range":"1m"}')
+          echo "$P" | jq -c '.items[] | {sym, price, n: (.pts | length), error}'
+          echo "$P" | jq -e '[.items[] | select(.price != null)] | length == 2' > /dev/null || echo "::warning::Stock or crypto prices did not load from Cloudflare"
+          S=$(curl -sS -m 30 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"sports","team":"seahawks"}')
+          echo "$S" | jq -c '{name, record, next: (.next | length), past: (.past | length)}'
+          D=$(curl -sS -m 30 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"daily","what":"space"}')
+          echo "$D" | jq -c '{title, img}'

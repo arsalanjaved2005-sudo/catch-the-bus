@@ -41,3 +41,37 @@ test('reads RSS and Atom headlines', () => {
   const atom = `<feed><entry><title>Huskies win</title><link rel="alternate" href="https://www.washington.edu/news/x"/><updated>2026-12-02T08:00:00Z</updated></entry></feed>`;
   assert.equal(parseNews(atom)[0].link, 'https://www.washington.edu/news/x');
 });
+
+import { calLink } from '../src/feeds.js';
+import { publicUrl, feedUrlFor } from '../src/more.js';
+
+test('Google, Outlook and iCloud calendar links get through, others do not', () => {
+  assert.equal(calLink('https://calendar.google.com/calendar/ical/me%40gmail.com/private-abc123/basic.ics'), 'https://calendar.google.com/calendar/ical/me%40gmail.com/private-abc123/basic.ics');
+  assert.equal(calLink('https://outlook.office365.com/owa/calendar/abc@uw.edu/def/calendar.ics'), 'https://outlook.office365.com/owa/calendar/abc@uw.edu/def/calendar.ics');
+  assert.equal(calLink('webcal://p42-caldav.icloud.com/published/2/MTIzNDU2'), 'https://p42-caldav.icloud.com/published/2/MTIzNDU2');
+  assert.equal(calLink('https://calendar.google.com/evil'), '');
+  assert.equal(calLink('https://example.com/calendar.ics'), '');
+});
+
+test('repeating classes are spread out, skipped days and moved classes respected', () => {
+  const ics = ['BEGIN:VCALENDAR',
+    'BEGIN:VEVENT', 'UID:cse142', 'SUMMARY:CSE 142 lecture', 'LOCATION:Kane Hall 130', 'DTSTART;TZID=America/Los_Angeles:20261130T103000', 'DTEND;TZID=America/Los_Angeles:20261130T112000',
+    'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=20261211T235959Z', 'EXDATE;TZID=America/Los_Angeles:20261204T103000', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:cse142', 'RECURRENCE-ID;TZID=America/Los_Angeles:20261207T103000', 'SUMMARY:CSE 142 review', 'DTSTART;TZID=America/Los_Angeles:20261207T130000', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:gym', 'SUMMARY:Gym', 'DTSTART:20261201T150000', 'RRULE:FREQ=DAILY;INTERVAL=2;COUNT=3', 'END:VEVENT',
+    'END:VCALENDAR'].join('\r\n');
+  const ev = parseCalendar(ics, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-15T00:00:00Z'));
+  const lec = ev.filter(e => e.title === 'CSE 142 lecture').map(e => e.when);
+  assert.deepEqual(lec, ['2026-12-02T10:30:00', '2026-12-09T10:30:00', '2026-12-11T10:30:00']);
+  assert.equal(ev.find(e => e.title === 'CSE 142 review').when, '2026-12-07T13:00:00');
+  assert.equal(ev.find(e => e.title === 'CSE 142 lecture').where, 'Kane Hall 130');
+  assert.deepEqual(ev.filter(e => e.title === 'Gym').map(e => e.when), ['2026-12-01T15:00:00', '2026-12-03T15:00:00', '2026-12-05T15:00:00']);
+});
+
+test('feed links: public sites only, known sites turned into their feeds', () => {
+  assert.equal(publicUrl('http://127.0.0.1/x'), null);
+  assert.equal(publicUrl('https://localhost/x'), null);
+  assert.equal(publicUrl('https://example.com:8080/x'), null);
+  assert.equal(feedUrlFor(publicUrl('reddit.com/r/udub')), 'https://www.reddit.com/r/udub/.rss');
+  assert.equal(feedUrlFor(publicUrl('https://www.youtube.com/channel/UCsooa4yRKGN_zEE8iknghZA')), 'https://www.youtube.com/feeds/videos.xml?channel_id=UCsooa4yRKGN_zEE8iknghZA');
+});

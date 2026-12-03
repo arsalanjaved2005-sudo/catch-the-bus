@@ -1,0 +1,147 @@
+/* "My stuff" boxes (mystuff.js): calendars, feeds, sports, stocks, of-the-day, bus stop, trackers. Phone-sized. */
+.gBody{--up:#3ddc97;--down:#ff5d6c}
+.t-bright .gBody,.t-serious .gBody,.t-goofy .gBody{--up:#12a150;--down:#e5383b}
+.up{color:var(--up)}.down{color:var(--down)}
+.msDay{margin:4px 12px 4px;font:700 10px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--sDim)}
+.gNote.c{text-align:center}
+
+/* 2 squares wide or less: one key thing; wider: everything */
+.msMini{display:none}
+.sec:is([data-w="1"],[data-w="2"]) .msFull{display:none}
+.sec:is([data-w="1"],[data-w="2"]) .msMini{display:flex;flex-direction:column;align-items:center;text-align:center;padding:2px 10px 10px;gap:2px}
+.msMini b{font:800 30px/1.05 "Inter Tight",Inter,sans-serif;color:var(--accent);letter-spacing:-.02em}
+.msMini b small{font-size:.45em;color:var(--sDim);font-weight:700}
+.msMini span{font-size:12px;font-weight:650;line-height:1.25;color:var(--sInk);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.msMini small{font-size:10.5px;color:var(--sDim)}
+
+/* Calendar */
+.msEv{padding:7px 10px;gap:10px;align-items:flex-start}
+.msTime{flex:none;width:54px;font:700 12px/1.3 Inter,sans-serif;color:var(--accent);padding-top:1px}
+.msHow{margin-bottom:6px}
+
+/* Sports */
+.msGame{margin:0 12px 6px;padding:8px 10px;border-radius:12px;background:var(--sBg);border:1.5px solid var(--cLine)}
+.msGame.live{border-color:#ff5d6c}
+.msTeam{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.5;color:var(--sDim)}
+.msTeam img,.msTeam i{width:20px;height:20px;object-fit:contain;flex:none}
+.msTeam span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msTeam b{font:800 16px "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--sDim)}
+.msTeam.win span,.msTeam.win b,.msTeam.mine span{color:var(--sInk);font-weight:700}
+.msGame small{display:block;margin-top:3px;font-size:10.5px;color:var(--sDim)}
+.msGame.live small{color:#ff5d6c;font-weight:700}
+.sec:is([data-w="1"],[data-w="2"]) .msTeams{display:none}
+.sec:is([data-w="1"],[data-w="2"]) .msScores .msGame:nth-of-type(n+2),.sec:is([data-w="1"],[data-w="2"]) .msScores .msDay:nth-of-type(n+2){display:none}
+.sec:is([data-w="1"],[data-w="2"]) .msGame{margin:0 8px 8px}
+
+/* Stocks */
+.msQuote{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin:2px 12px 4px}
+.msSym b{display:block;font:800 18px "Inter Tight",Inter,sans-serif;color:var(--sInk)}
+.msSym small{display:block;font-size:11px;color:var(--sDim);max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msPx{text-align:right}
+.msPx .msP{display:block;font:800 26px/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--sInk)}
+.msPx .msC{display:block;margin-top:3px;font:700 12px Inter,sans-serif}
+.msQuote.up .msC{color:var(--up)}.msQuote.down .msC{color:var(--down)}
+.msPx .msC small{color:var(--sDim);font-weight:600}
+.msChart{position:relative;margin:0 0 2px;height:120px;touch-action:none;cursor:crosshair}
+.msChart svg{display:block;width:100%;height:100%}
+.msCross{stroke:var(--sDim);stroke-width:1;stroke-dasharray:3 3;opacity:0}
+.msLine.scrub .msCross{opacity:1}
+.msLine.scrub .msDot{opacity:0}
+.msTip{position:absolute;top:2px;transform:translateX(-50%);font:700 10px Inter,sans-serif;color:var(--sDim);background:var(--card,#141820);padding:2px 6px;border-radius:6px;pointer-events:none;white-space:nowrap}
+.msRg{display:flex;justify-content:space-around;margin:2px 12px 8px}
+.msRg button{min-height:28px;min-width:40px;padding:0 8px;border:0;border-radius:99px;background:transparent;font:700 12px Inter,sans-serif;color:var(--sDim)}
+.msRg button.on{background:color-mix(in srgb,var(--sDim) 22%,transparent);color:var(--sInk)}
+.msList{margin-top:2px}
+.msRow{gap:10px;padding:7px 10px;background:transparent;border-left:0;border-right:0;border-bottom:0;color:inherit;cursor:pointer}
+.msSpark{flex:none;width:64px;height:24px}
+.msSpark svg{display:block;width:100%;height:100%}
+.msSpark .msDot,.msSpark .msCross{display:none}
+.msRt{flex:none;text-align:right;min-width:72px}
+.msRt b{display:block;font:700 13px Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--sInk)}
+.msRt small{display:block;font-size:11px;font-weight:700}
+.msMiniQ .msP{font:800 22px/1.1 "Inter Tight",Inter,sans-serif;color:var(--sInk);font-variant-numeric:tabular-nums}
+.msMiniQ b{font-size:13px;color:var(--sDim);letter-spacing:.04em}
+.msMiniQ small{font-weight:700;font-size:11px}
+.msMiniQ.up small{color:var(--up)}.msMiniQ.down small{color:var(--down)}
+.msMiniQ svg{width:100%;height:34px;margin-top:4px}
+.msMiniQ .msCross{display:none}
+.sec:is([data-w="1"],[data-w="2"]).s-stocks :is(.msQuote,.msChart,.msRg,.msList,.gNote){display:none}
+
+/* Of the day */
+.msPic{position:relative;display:block;margin:0 12px 8px;border-radius:14px;overflow:hidden;aspect-ratio:4/3;background:#000;color:#fff;text-decoration:none}
+.msPic img{width:100%;height:100%;object-fit:cover;display:block}
+.msPic span{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.msPic b{display:block;font-size:13px;line-height:1.25}
+.msPic small{font-size:10px;opacity:.8}
+.msMore{margin:0 12px 10px;font-size:12px;color:var(--sDim)}
+.msMore summary{cursor:pointer;font-weight:700;color:var(--sInk)}
+.msMore p{margin:6px 0 0;line-height:1.45}
+.msWord{margin:0 12px 10px}
+.msWord b{display:block;font:800 24px "Inter Tight",Inter,sans-serif;color:var(--accent)}
+.msWord p{margin:4px 0 6px;font-size:13px;line-height:1.4;color:var(--sInk)}
+.msWord a{font-size:11px;color:var(--sDim);text-decoration:none}
+.msQ{margin:0 12px 12px;font:600 15px/1.4 "Inter Tight",Inter,sans-serif;color:var(--sInk)}
+.msQ small{display:block;margin-top:6px;font:600 11px Inter,sans-serif;color:var(--sDim)}
+.msQ small::before{content:"— "}
+.sec:is([data-w="1"],[data-w="2"]) .msPic{margin:0 8px 8px;aspect-ratio:1}
+.sec:is([data-w="1"],[data-w="2"]) .msMore{display:none}
+.sec:is([data-w="1"],[data-w="2"]) .msQ{font-size:13px;margin:0 10px 10px}
+
+/* Bus stop */
+.msStopPick{gap:8px;background:transparent;border-left:0;border-right:0;border-bottom:0;color:inherit;cursor:pointer}
+.msBus{padding:7px 10px;gap:10px}
+.msRoute{width:auto;min-width:38px;height:30px;padding:0 6px;background:var(--accent);color:var(--aInk,#111);font-size:12.5px}
+.msMin{flex:none;text-align:center;min-width:40px}
+.msMin b{display:block;font:800 20px/1 "Inter Tight",Inter,sans-serif;color:var(--sInk)}
+.msMin small{font-size:9.5px;color:var(--sDim);font-weight:700;text-transform:uppercase}
+.msBus .late{color:#ff8a5b;font-weight:700}.msBus .early{color:#5ac8fa;font-weight:700}
+
+/* Trackers */
+.msAdd{margin:0 12px 8px}
+.msAdd input{flex:1;min-width:0}
+.msTick{width:26px;height:26px;min-height:26px;font-size:12px}
+.msX{flex:none;width:26px;height:26px;min-height:26px;padding:0;border:0;background:transparent;color:var(--sDim);font-size:12px;opacity:.6}
+.msRing{position:relative;width:112px;height:112px;margin:2px auto 6px}
+.msRing svg{width:100%;height:100%;transform:rotate(-90deg)}
+.msRing circle{fill:none;stroke-width:9;stroke-linecap:round}
+.msRing .trk{stroke:color-mix(in srgb,var(--sDim) 20%,transparent)}
+.msRing .val{stroke:var(--rc);stroke-dasharray:calc(var(--f) * 100) 100;transition:stroke-dasharray .4s}
+.msRing div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.msRing b{font:800 26px/1 "Inter Tight",Inter,sans-serif;color:var(--sInk);font-variant-numeric:tabular-nums}
+.msRing small{font-size:10px;color:var(--sDim);margin-top:3px;font-weight:600}
+.msBtns{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 10px 8px}
+.msBtns .wBtn{margin:0;--wa:var(--accent)}
+.msMinus{width:32px;height:32px;min-height:32px;padding:0;border-radius:50%;border:1.5px solid var(--cLine);background:transparent;color:var(--sInk);font-size:16px;font-weight:700}
+.msWeek{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;height:46px;margin:0 12px 4px;align-items:end}
+.msWeek span{display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;gap:2px}
+.msWeek i{width:100%;max-width:16px;height:var(--h);border-radius:4px;background:var(--c)}
+.msWeek i.none{background:color-mix(in srgb,var(--sDim) 18%,transparent);height:4px}
+.msWeek small{font:700 8.5px Inter,sans-serif;color:var(--sDim)}
+.msSleep{text-align:center;margin:0 12px 6px}
+.msSleep b{display:block;font:800 34px/1 "Inter Tight",Inter,sans-serif;color:var(--sInk)}
+.msSleep b small{font-size:.45em;color:var(--sDim)}
+.msSleep span{font-size:11.5px;color:var(--sDim)}
+.msPick{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:0 10px 8px}
+.msPick button{min-height:28px;padding:0;border-radius:9px;border:1.5px solid var(--cLine);background:transparent;color:var(--sInk);font:700 12px Inter,sans-serif}
+.msPick button.on{background:#a99bff;border-color:#a99bff;color:#111}
+.msHabits{margin:0 12px 10px;display:flex;flex-direction:column;gap:6px}
+.msHabit{display:flex;align-items:center;gap:9px}
+.msHt{flex:none;width:30px;height:30px;min-height:30px;padding:0;border-radius:10px;border:1.5px solid var(--cLine);background:transparent;color:var(--aInk,#111);font-weight:800}
+.msHt.on{background:var(--accent);border-color:var(--accent)}
+.msHabit .pdTx b{font-size:13px}
+.msDots{flex:none;display:flex;gap:3px}
+.msDots i{width:8px;height:8px;border-radius:3px;background:color-mix(in srgb,var(--sDim) 22%,transparent)}
+.msDots i.on{background:var(--accent)}
+.sec:is([data-w="1"],[data-w="2"]) .msDots{display:none}
+.msMoney{display:flex;align-items:baseline;justify-content:space-between;margin:0 12px 6px}
+.msMoney span{font:700 10px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--sDim)}
+.msMoney b{font:800 26px "Inter Tight",Inter,sans-serif;color:var(--sInk);font-variant-numeric:tabular-nums}
+.msBudget{margin:0 12px 10px;--wa:var(--up)}
+.msBudget.over{--wa:var(--down)}
+.msBudget i{background:var(--wa)}
+.msSign{display:flex;border-radius:10px;overflow:hidden;border:1.5px solid var(--cLine);flex:none}
+.msSign button{min-height:36px;padding:0 8px;border:0;background:transparent;color:var(--sDim);font:700 11.5px Inter,sans-serif}
+.msSign button.on{background:var(--accent);color:var(--aInk,#111)}
+.msAdd .msAmt{flex:0 0 64px}
+.msTx>b{font:700 13px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.sec:has(> .wFullBtn) .gHead{padding-right:36px}
