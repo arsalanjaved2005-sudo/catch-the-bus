@@ -8,39 +8,39 @@ import { DurableObject } from 'cloudflare:workers';
 import { BUILD_SYSTEM, ASK_SYSTEM } from './prompt.js';
 
 const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'empty'];
-const OPS = ['add', 'change', 'remove', 'move', 'addPage', 'renamePage', 'removePage', 'goPage', 'look', 'name', 'layout', 'try'];
+
+// One shape per kind of change, so the AI fills in exactly the fields that change needs.
+// Every field is required: "" or 0 means "not needed" (the builder treats those as empty).
+const str = { type: 'string' }, int = { type: 'integer' };
+const opShape = (op, fields) => ({
+  type: 'object', additionalProperties: false,
+  required: ['op', ...Object.keys(fields)],
+  properties: { op: { type: 'string', enum: [op] }, ...fields }
+});
+const OP_SHAPES = [
+  opShape('add', { type: { type: 'string', enum: TYPES }, props: str, w: int, h: int, id: str, page: str, into: str, after: str }),
+  opShape('change', { id: str, props: str, w: int, h: int }),
+  opShape('remove', { id: str }),
+  opShape('move', { id: str, after: str }),
+  opShape('addPage', { name: str, id: str }),
+  opShape('renamePage', { page: str, name: str }),
+  opShape('removePage', { page: str }),
+  opShape('goPage', { page: str }),
+  opShape('look', { theme: { type: 'string', enum: ['serious', 'goofy', ''] }, pal: { type: 'string', enum: ['classic', 'ocean', 'forest', 'candy', 'sunset', 'night', ''] } }),
+  opShape('name', { name: str }),
+  opShape('layout', { preset: { type: 'string', enum: ['stack', 'four', 'bigsmall', 'mosaic', 'dashboard', 'gallery'] }, page: str }),
+  opShape('try', {})
+];
 
 const BUILD_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['reply', 'ops'],
+  required: ['reply', 'question', 'choices', 'ops'],
   properties: {
-    reply: { type: 'string' },
-    question: { type: 'string' },
-    choices: { type: 'array', items: { type: 'string' } },
-    ops: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['op'],
-        properties: {
-          op: { type: 'string', enum: OPS },
-          type: { type: 'string', enum: TYPES },
-          props: { type: 'string' },
-          w: { type: 'integer' },
-          h: { type: 'integer' },
-          id: { type: 'string' },
-          page: { type: 'string' },
-          into: { type: 'string' },
-          after: { type: 'string' },
-          name: { type: 'string' },
-          theme: { type: 'string', enum: ['serious', 'goofy'] },
-          pal: { type: 'string', enum: ['classic', 'ocean', 'forest', 'candy', 'sunset', 'night'] },
-          preset: { type: 'string', enum: ['stack', 'four', 'bigsmall', 'mosaic', 'dashboard', 'gallery'] }
-        }
-      }
-    }
+    reply: str,
+    question: str,
+    choices: { type: 'array', items: str },
+    ops: { type: 'array', items: { anyOf: OP_SHAPES } }
   }
 };
 
