@@ -83,5 +83,5 @@ jobs:
           echo "$P" | jq -e '[.items[] | select(.price != null)] | length == 2' > /dev/null || echo "::warning::Stock or crypto prices did not load from Cloudflare"
           S=$(curl -sS -m 30 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"sports","team":"seahawks"}')
           echo "$S" | jq -c '{name, record, next: (.next | length), past: (.past | length)}'
-          D=$(curl -sS -m 30 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"daily","what":"space"}')
+          D=$(curl -sS -m 45 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"daily","what":"space"}')
           echo "$D" | jq -c '{title, img}'
