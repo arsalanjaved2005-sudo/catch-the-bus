@@ -113,7 +113,7 @@
       const setup = () => {
         head.textContent = '';
         body.innerHTML = `<p class="gAsk msAsk">Type a topic, like <b>La Liga</b>, or paste a YouTube, blog or podcast link.</p>
-          <form class="gGuess pdLink msLink" autocomplete="off"><input placeholder="La Liga or youtube.com/@NASA" aria-label="Topic or link"><button type="submit">Show</button></form>
+          <form class="gGuess pdLink msLink" autocomplete="off"><input placeholder="Topic or link" aria-label="Topic or link"><button type="submit">Show</button></form>
           ${err ? `<p class="msErr">${E(err)}</p>` : ''}<div class="chipRow">${FEEDS.map(([l, u]) => `<button type="button" data-u="${E(u)}">${E(l)}</button>`).join('')}</div>`;
         keepIn(body);
         body.querySelector('form').onsubmit = e => { e.preventDefault(); stop(e); const v = body.querySelector('input').value.trim(); if (!v) return; err = ''; if (isLink(v)) { setIt('url', v); } else { setIt('url', ''); setIt('q', v); if (!xx().title) setIt('title', v); } load(); };

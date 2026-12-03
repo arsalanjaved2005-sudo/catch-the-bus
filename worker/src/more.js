@@ -142,7 +142,7 @@ async function getCricket(s) {
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
 function game(ev, teamId) {
   const c = (ev.competitions || [])[0] || {}, st = (c.status || ev.status || {}).type || {};
-  const side = t => ({ name: (t.team && (t.team.shortDisplayName || t.team.displayName)) || '', abbr: (t.team && t.team.abbreviation) || '', logo: (t.team && (t.team.logo || (t.team.logos && t.team.logos[0] && t.team.logos[0].href))) || '', score: t.score == null ? '' : String(typeof t.score === 'object' ? (t.score.displayValue ?? t.score.value ?? '') : t.score), home: t.homeAway === 'home', win: !!t.winner, mine: !!teamId && t.team && (String(t.team.id) === String(teamId) || String(t.team.abbreviation).toLowerCase() === String(teamId)) });
+  const side = t => ({ name: (t.team && (t.team.shortDisplayName || t.team.displayName)) || (t.athlete && (t.athlete.shortName || t.athlete.displayName)) || '', abbr: (t.team && t.team.abbreviation) || (t.athlete && t.athlete.shortName) || '', logo: (t.team && (t.team.logo || (t.team.logos && t.team.logos[0] && t.team.logos[0].href))) || '', score: t.score == null ? '' : String(typeof t.score === 'object' ? (t.score.displayValue ?? t.score.value ?? '') : t.score), home: t.homeAway === 'home', win: !!t.winner, mine: !!teamId && t.team && (String(t.team.id) === String(teamId) || String(t.team.abbreviation).toLowerCase() === String(teamId)) });
   const teams = (c.competitors || []).map(side).sort((a, b) => (a.home ? 1 : 0) - (b.home ? 1 : 0));
   return { when: ev.date, state: st.state || '', detail: (st.shortDetail || st.detail || '').slice(0, 40), teams };
 }
