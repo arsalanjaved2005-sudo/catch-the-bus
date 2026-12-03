@@ -178,6 +178,17 @@ def write_arrivals(folder, z, routes, trips, stops, tu, vp, now):
         day = t.trip.start_date or datetime.fromtimestamp(now, tz).strftime("%Y%m%d")
         base = int(datetime(int(day[:4]), int(day[4:6]), int(day[6:8]), tzinfo=tz).timestamp())
         active[tid] = {"delay": delay or 0, "exact": exact, "from": seq_now.get(tid, first or 0), "base": base, "late": None if delay is None else round(delay / 60)}
+    # Buses on the road without a live prediction: use the schedule for the stops they still have to visit
+    for e in vp.entity:
+        if not e.HasField("vehicle"):
+            continue
+        v = e.vehicle
+        tid = v.trip.trip_id
+        if not tid or tid in active or tid not in trips:
+            continue
+        day = v.trip.start_date or datetime.fromtimestamp(now, tz).strftime("%Y%m%d")
+        base = int(datetime(int(day[:4]), int(day[4:6]), int(day[6:8]), tzinfo=tz).timestamp())
+        active[tid] = {"delay": 0, "exact": {}, "from": v.current_stop_sequence or 0, "base": base, "late": None}
     by_stop = {}
     with z.open("stop_times.txt") as fh:
         rd = csv.reader(io.TextIOWrapper(fh, encoding="utf-8-sig"))
