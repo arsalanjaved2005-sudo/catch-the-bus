@@ -5,7 +5,8 @@ Static part: GTFS schedule zip (route numbers, headsigns, stop names).
 
 Usage: python scripts/build_data.py --static gtfs.zip --out site/data.json
 """
-import argparse, csv, io, json, math, sys, time, urllib.request, zipfile
+import argparse
+import os, csv, io, json, math, sys, time, urllib.request, zipfile
 
 from google.transit import gtfs_realtime_pb2
 
@@ -125,6 +126,7 @@ def main():
     }
     with open(a.out, "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
+    write_arrivals(os.path.dirname(os.path.abspath(a.out)), routes, trips, stops, tu, now)
     print(f"{len(buses)} buses in Seattle, {len(out['routes'])} routes, feed time {now}")
     for b in buses[:4]:
         print("  sample:", json.dumps(b))
@@ -132,6 +134,50 @@ def main():
     print(f"  {good} buses have a heading, 2+ next stops and a headsign")
     if not buses:
         sys.exit("no buses found; refusing to publish an empty game")
+
+
+SHARDS = 32
+
+
+def shard(stop_id):
+    # Same as the app: add up the letters of the stop id
+    return sum(ord(c) for c in stop_id) % SHARDS
+
+
+def write_arrivals(folder, routes, trips, stops, tu, now):
+    """Bus arrivals for every stop in the next 90 minutes, split into small files so a phone only loads one.
+    Also writes the list of stops (id, name, lat, lon) once."""
+    by_stop = {}
+    for e in tu.entity:
+        if not e.HasField("trip_update"):
+            continue
+        t = e.trip_update
+        route = routes.get(t.trip.route_id) or routes.get(trips.get(t.trip.trip_id, {}).get("route_id", ""))
+        if not route or not route.get("route_short_name"):
+            continue
+        name = route["route_short_name"].strip()
+        to = (trips.get(t.trip.trip_id, {}).get("trip_headsign") or "").strip()
+        for u in t.stop_time_update:
+            ev = u.arrival if u.HasField("arrival") and u.arrival.time else (u.departure if u.HasField("departure") else None)
+            if ev is None or not ev.time or u.stop_id not in stops:
+                continue
+            if not (now - 60 <= ev.time <= now + 90 * 60):
+                continue
+            late = round(ev.delay / 60) if ev.HasField("delay") else None
+            by_stop.setdefault(u.stop_id, []).append([name, to, int(ev.time), late])
+    files = {}
+    for sid, lst in by_stop.items():
+        lst.sort(key=lambda r: r[2])
+        files.setdefault(shard(sid), {})[sid] = lst[:8]
+    os.makedirs(os.path.join(folder, "arrivals"), exist_ok=True)
+    for n in range(SHARDS):
+        with open(os.path.join(folder, "arrivals", f"{n}.json"), "w") as fh:
+            json.dump({"t": int(now), "stops": files.get(n, {})}, fh, separators=(",", ":"))
+    keep = [[sid, s["stop_name"].strip(), round(float(s["stop_lat"]), 5), round(float(s["stop_lon"]), 5)]
+            for sid, s in stops.items() if s.get("stop_lat") and s.get("stop_lon") and s.get("location_type", "0") in ("", "0")]
+    with open(os.path.join(folder, "stops.json"), "w") as fh:
+        json.dump({"stops": keep}, fh, separators=(",", ":"))
+    print(f"arrivals for {len(by_stop)} stops, {len(keep)} stops listed")
 
 
 if __name__ == "__main__":
