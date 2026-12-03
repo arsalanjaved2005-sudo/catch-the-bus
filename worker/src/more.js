@@ -151,8 +151,16 @@ export async function getPrices(list, range, env) {
 // ---------- Things of the day: space picture (NASA), word (Merriam-Webster), quote (ZenQuotes) ----------
 export async function getDaily(kind, env) {
   if (kind === 'space') {
-    const r = await get(`https://api.nasa.gov/planetary/apod?api_key=${env && env.NASA_KEY || 'DEMO_KEY'}&thumbs=true`, 3600);
-    if (!r.ok) return bad('nasa_down', 502);
+    const r = await get(`https://api.nasa.gov/planetary/apod?api_key=${env && env.NASA_KEY || 'DEMO_KEY'}&thumbs=true`, 3600).catch(() => null);
+    if (!r || !r.ok) {
+      // Backup: NASA's Image of the Day feed (no key needed)
+      const f = await get('https://www.nasa.gov/feeds/iotd-feed/', 3600);
+      if (!f.ok) return bad('nasa_down', 502);
+      const x = await f.text(), it = parseNews(x, 1)[0], body = (x.match(/<item[\s\S]*?<\/item>/i) || [''])[0];
+      const img = (body.match(/<enclosure[^>]+url=["']([^"']+)["']/i) || body.match(/<media:content[^>]+url=["']([^"']+)["']/i) || body.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1] || '';
+      if (!it) return bad('nasa_down', 502);
+      return ok({ title: it.title, img: img.replace(/&amp;/g, '&'), link: it.link, text: it.about, by: 'NASA Image of the Day', date: it.when.slice(0, 10) });
+    }
     const d = await r.json();
     return ok({ title: d.title, img: d.media_type === 'image' ? d.url : (d.thumbnail_url || ''), link: d.media_type === 'video' ? d.url : 'https://apod.nasa.gov/apod/astropix.html', text: String(d.explanation || '').slice(0, 600), by: d.copyright ? String(d.copyright).trim().slice(0, 60) : 'NASA', date: d.date });
   }

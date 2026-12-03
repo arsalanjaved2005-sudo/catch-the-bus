@@ -214,7 +214,7 @@
         const n = PD.news[newsTopic()] || Object.values(PD.news)[0];
         return { dueList, top: n && n.items[0], news: n ? n.items.slice(0, 3).map(i => ({ title: i.title, source: n.source })) : [], linked: !!d };
       };
-      const sigOf = g => [dayKey(), g.linked, ...g.dueList.map(doneKey), w ? Math.round(w.rain / 25) : '-'].join('|');
+      const sigOf = g => [dayKey(), g.linked, Object.keys(PD.extra || {}).length, ...g.dueList.map(doneKey), w ? Math.round(w.rain / 25) : '-'].join('|');
       const draw = async (force) => {
         if (dead) return;
         const g = gather();
@@ -227,16 +227,16 @@
         const sig = sigOf(g), c = store.get('pd-today-' + x.id);
         if (!force && c && c.sig === sig) { note.textContent = c.text; why.textContent = c.ai ? 'Written by AI from your due list, the weather and the news. Nothing is saved.' : ''; return; }
         note.textContent = plain; why.textContent = '';
-        if (!AI.url || busy || (!g.linked && !g.top && !w)) return;
+        if (!AI.url || busy || (!g.linked && !g.top && !w && !Object.keys(PD.extra || {}).length)) return;
         busy = true; note.classList.add('wait');
         try {
-          const r = await AI.post('/today', { hour: new Date().getHours(), due: g.dueList.slice(0, 10).map(it => ({ title: it.title, course: courseShort(it.course), whenText: whenText(it) })), weather: w ? `${w.t}°F now in ${w.name}, high ${w.hi}°, low ${w.lo}°, ${w.rain}% chance of rain today` : '', news: g.news });
+          const r = await AI.post('/today', { hour: new Date().getHours(), due: g.dueList.slice(0, 10).map(it => ({ title: it.title, course: courseShort(it.course), whenText: whenText(it) })), weather: w ? `${w.t}°F now in ${w.name}, high ${w.hi}°, low ${w.lo}°, ${w.rain}% chance of rain today` : '', news: g.news, extra: Object.values(PD.extra || {}).slice(0, 12) });
           if (r.summary && !dead) { note.textContent = r.summary; why.textContent = 'Written by AI from your due list, the weather and the news. Nothing is saved.'; store.set('pd-today-' + x.id, { sig, text: r.summary, ai: true }); markDid('ask'); }
         } catch (e) { if (e.code === 'limit') store.set('pd-today-' + x.id, { sig, text: plain, ai: false }); }
         finally { busy = false; note.classList.remove('wait'); }
       };
       // Wait a moment so the other boxes can load first, then write the note once
-      const soon = () => { clearTimeout(timer); timer = setTimeout(() => draw(), 1200); };
+      const soon = () => { clearTimeout(timer); timer = setTimeout(() => draw(), 2500); };
       weatherNow(xx().place).then(v => { w = v; soon(); }, () => soon());
       loadDue().catch(() => {}).finally(soon);
       loadNews(newsTopic()).catch(() => {}).finally(soon);

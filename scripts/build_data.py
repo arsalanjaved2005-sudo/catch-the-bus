@@ -126,7 +126,7 @@ def main():
     }
     with open(a.out, "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
-    write_arrivals(os.path.dirname(os.path.abspath(a.out)), routes, trips, stops, tu, now)
+    write_arrivals(os.path.dirname(os.path.abspath(a.out)), z, routes, trips, stops, tu, vp, now)
     print(f"{len(buses)} buses in Seattle, {len(out['routes'])} routes, feed time {now}")
     for b in buses[:4]:
         print("  sample:", json.dumps(b))
@@ -144,27 +144,67 @@ def shard(stop_id):
     return sum(ord(c) for c in stop_id) % SHARDS
 
 
-def write_arrivals(folder, routes, trips, stops, tu, now):
-    """Bus arrivals for every stop in the next 90 minutes, split into small files so a phone only loads one.
+def write_arrivals(folder, z, routes, trips, stops, tu, vp, now):
+    """Predicted bus arrivals at every stop for the next 60 minutes, split into small files so a phone only loads one.
+    Metro's live feed gives each bus's delay; the schedule (stop_times.txt) gives every stop it still has to visit,
+    so arrival = scheduled time + that delay (or Metro's own prediction when it gives one).
     Also writes the list of stops (id, name, lat, lon) once."""
-    by_stop = {}
+    from zoneinfo import ZoneInfo
+    from datetime import datetime
+    tz = ZoneInfo("America/Los_Angeles")
+    seq_now = {}
+    for e in vp.entity:
+        if e.HasField("vehicle") and e.vehicle.trip.trip_id:
+            seq_now[e.vehicle.trip.trip_id] = e.vehicle.current_stop_sequence
+    active = {}
     for e in tu.entity:
         if not e.HasField("trip_update"):
             continue
         t = e.trip_update
-        route = routes.get(t.trip.route_id) or routes.get(trips.get(t.trip.trip_id, {}).get("route_id", ""))
-        if not route or not route.get("route_short_name"):
+        tid = t.trip.trip_id
+        if not tid or tid not in trips:
             continue
-        name = route["route_short_name"].strip()
-        to = (trips.get(t.trip.trip_id, {}).get("trip_headsign") or "").strip()
+        delay, exact, first = None, {}, None
         for u in t.stop_time_update:
-            ev = u.arrival if u.HasField("arrival") and u.arrival.time else (u.departure if u.HasField("departure") else None)
-            if ev is None or not ev.time or u.stop_id not in stops:
+            ev = u.arrival if u.HasField("arrival") else (u.departure if u.HasField("departure") else None)
+            if ev is None:
                 continue
-            if not (now - 60 <= ev.time <= now + 90 * 60):
+            if first is None:
+                first = u.stop_sequence
+            if delay is None and ev.HasField("delay"):
+                delay = ev.delay
+            if ev.time:
+                exact[u.stop_sequence] = int(ev.time)
+        day = t.trip.start_date or datetime.fromtimestamp(now, tz).strftime("%Y%m%d")
+        base = int(datetime(int(day[:4]), int(day[4:6]), int(day[6:8]), tzinfo=tz).timestamp())
+        active[tid] = {"delay": delay or 0, "exact": exact, "from": seq_now.get(tid, first or 0), "base": base, "late": None if delay is None else round(delay / 60)}
+    by_stop = {}
+    with z.open("stop_times.txt") as fh:
+        rd = csv.reader(io.TextIOWrapper(fh, encoding="utf-8-sig"))
+        head = next(rd)
+        ti, si, se, ar, de = (head.index(c) for c in ("trip_id", "stop_id", "stop_sequence", "arrival_time", "departure_time"))
+        for row in rd:
+            a = active.get(row[ti])
+            if a is None:
                 continue
-            late = round(ev.delay / 60) if ev.HasField("delay") else None
-            by_stop.setdefault(u.stop_id, []).append([name, to, int(ev.time), late])
+            seq = int(row[se])
+            if seq < a["from"]:
+                continue
+            when = a["exact"].get(seq)
+            if when is None:
+                hms = row[ar] or row[de]
+                if not hms:
+                    continue
+                h, m, s2 = (int(x) for x in hms.split(":"))
+                when = a["base"] + h * 3600 + m * 60 + s2 + a["delay"]
+            if not (now - 60 <= when <= now + 60 * 60):
+                continue
+            trip = trips[row[ti]]
+            route = routes.get(trip.get("route_id", ""), {})
+            name = (route.get("route_short_name") or "").strip()
+            if not name:
+                continue
+            by_stop.setdefault(row[si], []).append([name, (trip.get("trip_headsign") or "").strip(), int(when), a["late"]])
     files = {}
     for sid, lst in by_stop.items():
         lst.sort(key=lambda r: r[2])
@@ -177,7 +217,7 @@ def write_arrivals(folder, routes, trips, stops, tu, now):
             for sid, s in stops.items() if s.get("stop_lat") and s.get("stop_lon") and s.get("location_type", "0") in ("", "0")]
     with open(os.path.join(folder, "stops.json"), "w") as fh:
         json.dump({"stops": keep}, fh, separators=(",", ":"))
-    print(f"arrivals for {len(by_stop)} stops, {len(keep)} stops listed")
+    print(f"arrivals for {len(by_stop)} stops from {len(active)} live trips, {len(keep)} stops listed")
 
 
 if __name__ == "__main__":
