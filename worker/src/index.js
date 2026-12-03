@@ -115,6 +115,16 @@ async function pics(url, env) {
 
 function textOf(msg) { return msg.content.filter(b => b.type === 'text').map(b => b.text).join(''); }
 
+// A sketch the student drew of their app: the AI looks at it and builds the boxes it shows.
+function sketchContent(sketch, user) {
+  const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(sketch || ''));
+  if (!m || m[2].length > 180000) return user;
+  return [
+    { type: 'image', source: { type: 'base64', media_type: 'image/' + m[1], data: m[2] } },
+    { type: 'text', text: `${user}\n\nThe picture is a SKETCH the student drew of the phone screen they want (a phone page is 4 squares wide). Build it on the current page: each shape they drew becomes a box, in the same order (top to bottom, left to right) and about the same size (a shape across the whole width is w 4, about half is w 2, a small square is w 1; a tall shape gets h 2). Read the words or drawings inside each shape to pick the box type and its settings (for example "map", "score", "timer", "vote", "weather", "photo of a dog", "71% water" = a ring). A plain shape with no words becomes a card with a fitting title. Fill empty boxes first, and remove leftover empty boxes. If the sketch is just a drawing and not a layout, add it as a card that describes it and say so kindly.` }
+  ];
+}
+
 async function build(body, env, client) {
   const message = clip(body.message, 600).trim();
   if (!message) return { status: 400, data: { error: 'empty' } };
@@ -128,7 +138,7 @@ async function build(body, env, client) {
     cache_control: { type: 'ephemeral' },
     system: BUILD_SYSTEM,
     output_config: { effort: env.BUILD_EFFORT || 'low', format: { type: 'json_schema', schema: BUILD_SCHEMA } },
-    messages: [{ role: 'user', content: user }]
+    messages: [{ role: 'user', content: sketchContent(body.sketch, user) }]
   });
   if (res.stop_reason === 'refusal') return { status: 200, data: { reply: "I can't help with that one. Want to add a game or a fun fact instead?", ops: [] } };
   if (res.stop_reason === 'max_tokens') return { status: 200, data: { reply: 'That was a lot at once! Try asking for one or two things at a time.', ops: [] } };
@@ -185,7 +195,7 @@ export default {
       try { return json(await pics(url, env), 200, { ...h, 'Cache-Control': 'public, max-age=3600' }); } catch { return json({ pics: [], error: 'offline' }, 502, h); }
     }
     if (req.method !== 'POST' || !['/build', '/ask', '/feed', '/today'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
-    if (Number(req.headers.get('Content-Length') || 0) > 60000) return json({ error: 'too_big' }, 413, h);
+    if (Number(req.headers.get('Content-Length') || 0) > 260000) return json({ error: 'too_big' }, 413, h);
 
     let body;
     try { body = await req.json(); } catch { return json({ error: 'bad_json' }, 400, h); }

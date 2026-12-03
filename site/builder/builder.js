@@ -525,7 +525,7 @@ class Screen {
     const s = scrById(this.id); if (!s) return;
     this.el.className = `screen t-${state.theme} mode-${this.mode}`;
     const pal = palOf(state.theme, state.pal); for (const v of PALVARS) pal[v] ? this.el.style.setProperty(v, pal[v]) : this.el.style.removeProperty(v);
-    this.el.querySelector('.bgfx').innerHTML = state.theme === 'goofy' ? '<i class="blob a"></i><i class="blob b"></i><i class="blob c"></i>' : '';
+    this.el.querySelector('.bgfx').innerHTML = (state.theme === 'goofy' ? '<i class="blob a"></i><i class="blob b"></i><i class="blob c"></i>' : '') + (s.sketch && typeof Sketch !== 'undefined' ? Sketch.svg(s.sketch, 'pageSk') : '');
     const h1 = this.el.querySelector('h1'); if (document.activeElement !== h1) h1.textContent = s.title;
     this.el.querySelector('.back').hidden = !this.hist.length;
     const tabs = this.el.querySelector('.tabBar');
@@ -803,9 +803,9 @@ function interpretOne(raw) {
     put('weather', { place, view, ...(view === 'now' ? {} : { w: 4 }) }, /\b(this|it)\b/.test(t));
     return `Here's the live weather in ${place}${view === 'past' ? ' with the last 7 days' : view === 'next' ? ' with the next 7 days' : ''}. It updates by itself!`;
   }
-  const WWORDS = [['ring', /\b(ring|gauge|progress bar|percent(age)?)\b/], ['streak', /\bstreak\b/], ['level', /\b(xp|level up|levels?)\b/], ['leader', /\bleader ?board\b/], ['spin', /\b(spin(ner)?|wheel)\b/], ['dice', /\b(dice|die)\b/], ['coin', /\bcoin\b/], ['mood', /\b(mood|feelings?)\b/], ['flash', /\bflash ?cards?\b/], ['quote', /\bquote\b/], ['clock', /\b(world )?clock\b/], ['carousel', /\b(swipe|carousel|slideshow|photos)\b/]];
-  const wk = window.WIDGETS && /\b(add|make|put|want|need|give|create|build)\b/.test(t) && !/\b(bigger|smaller|colou?r|move|delete|remove|hide|rename)\b/.test(t) && (WWORDS.find(([, re]) => re.test(t)) || [])[0];
-  if (wk) { const x = put(wk, wk === 'carousel' ? {} : {}); if (wk === 'carousel') setTimeout(() => PhotoPick.open(x.id, 'add'), 300); return `Added ${WIDGETS.info[wk].e} ${WIDGETS.info[wk].name}. ${TAP} it, then ✏️ to change the words, colour, size and what a tap does.`; }
+  const WWORDS = [['ring', /\b(ring|gauge|progress bar|percent(age)?)\b/], ['streak', /\bstreak\b/], ['level', /\b(xp|level up|levels?)\b/], ['leader', /\bleader ?board\b/], ['spin', /\b(spin(ner)?|wheel)\b/], ['dice', /\b(dice|die)\b/], ['coin', /\bcoin\b/], ['mood', /\b(mood|feelings?)\b/], ['flash', /\bflash ?cards?\b/], ['quote', /\bquote\b/], ['clock', /\b(world )?clock\b/], ['carousel', /\b(swipe|carousel|slideshow|photos)\b/], ['sketch', /\b(draw(ing)?|sketch|doodle)\b/]];
+  const wk = window.WIDGETS && (/\b(add|make|put|want|need|give|create|build)\b/.test(t) || /^\s*(let me |i want to )?(draw|sketch|doodle)\b/.test(t)) && !/\b(bigger|smaller|colou?r|move|delete|remove|hide|rename)\b/.test(t) && (WWORDS.find(([, re]) => re.test(t)) || [])[0];
+  if (wk) { const x = put(wk, wk === 'carousel' ? {} : {}); if (wk === 'carousel') setTimeout(() => PhotoPick.open(x.id, 'add'), 300); if (wk === 'sketch') { setTimeout(() => drawBox(x.id), 300); return 'Draw anything you like! Tap Done when you finish.'; } return `Added ${WIDGETS.info[wk].e} ${WIDGETS.info[wk].name}. ${TAP} it, then ✏️ to change the words, colour, size and what a tap does.`; }
   const gk = window.GAMES && GAMES.match(t);
   if (gk && /\b(add|make|put|want|need|give|show|create|build|turn|play)\b/.test(t) && !/\b(bigger|smaller|colou?r|move|delete|remove|hide|rename)\b/.test(t)) {
     const v = GAMES.info[gk]; put(gk, {}, /\b(this|it)\b/.test(t)); return `Here's ${v.e} ${v.name}. It's ready to play with real data. Try it!`;
@@ -1022,7 +1022,7 @@ const AI = {
 };
 // What the AI sees: the app without photos, each box with its size.
 function compactApp() {
-  const box = x => { const o = {}; for (const [k, v] of Object.entries(x)) { if (k === 'src') { if (v) o.photo = 'chosen'; continue; } if (k === 'pics') { o.photos = (v || []).length; continue; } if (k === 'alt' || k === 'credit') continue; if (k === 'w' || k === 'ht' || v === '' || v == null) continue; o[k] = v; } o.w = wOf(x); o.rows = hOf(x); return o; };
+  const box = x => { const o = {}; for (const [k, v] of Object.entries(x)) { if (k === 'src') { if (v) o.photo = 'chosen'; continue; } if (k === 'pics') { o.photos = (v || []).length; continue; } if (k === 'alt' || k === 'credit') continue; if (k === 'strokes') { o.drawing = (v || []).length ? 'drawn by the student' : 'empty'; continue; } if (k === 'w' || k === 'ht' || v === '' || v == null) continue; o[k] = v; } o.w = wOf(x); o.rows = hOf(x); return o; };
   return { name: state.name, theme: state.theme, pal: state.pal || 'classic', currentPage: cur().id, selectedBox: sel || null, pages: state.screens.map(s => ({ id: s.id, title: s.title, boxes: s.sections.map(box) })) };
 }
 const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'place', 'units', 'cases', 'otherwise'], weather: ['title', 'place', 'view', 'units', 'color'], chart: ['title', 'data', 'range', 'place', 'units', 'color'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], due: ['title'], news: ['topic', 'title'], today: ['title', 'place'], countdown: ['label', 'emoji', 'date'], empty: [],
@@ -1130,16 +1130,16 @@ function applyOps(ops) {
 }
 let busy = false;
 // Every typed request comes here: the AI when it is on, the simple word helper when it is not.
-async function talk(raw) {
+async function talk(raw, sketch) {
   raw = String(raw || '').trim(); if (!raw || busy) return;
   $('askInput').placeholder = 'Tell me your idea, in any words';
-  if (!AI.on || /^(undo|undo that|go back a step|try it|test it|preview)[.!]?$/i.test(raw)) return run(raw);
+  if (!sketch && !AI.on || /^(undo|undo that|go back a step|try it|test it|preview)[.!]?$/i.test(raw)) return run(raw);
   say(raw, 'me'); busy = true;
   const wait = drawMsg({ who: 'bot wait', text: 'Building…' });
   $('phoneFrame').classList.add('building'); $('ask').classList.add('busy');
   const done = () => { wait.remove(); busy = false; $('phoneFrame').classList.remove('building'); $('ask').classList.remove('busy'); AI.status(); };
   try {
-    const d = await AI.post('/build', { message: raw, app: compactApp(), history: state.chat.slice(-7, -1).map(m => ({ who: m.who.split(' ')[0], text: m.text })) });
+    const d = await AI.post('/build', { message: raw, sketch: sketch || undefined, app: compactApp(), history: state.chat.slice(-7, -1).map(m => ({ who: m.who.split(' ')[0], text: m.text })) });
     done();
     if (d.question && !(d.ops && d.ops.length)) return say(d.question, 'bot', { choices: d.choices || [] });
     const changed = applyOps(d.ops || []);
@@ -1319,6 +1319,7 @@ function placeSec(box) {
   justAdded.add(box.id); sel = box.id;
 }
 function useTool(it) {
+  if (it.run) { closeTray(); return it.run(); }
   checkpoint();
   let msg;
   if (it.page) {
@@ -1329,7 +1330,7 @@ function useTool(it) {
   } else if (it.newPage) {
     const ns = addScreen(); placeSec(mkSec('button', { label: 'Next', to: ns.id }));
     msg = `Added a button that opens “${ns.title}”. Tap the button's words to rename it.`;
-  } else { const b = mkSec(it.t, it.p); if (it.w) b.w = it.w; placeSec(b); msg = `Added: ${it.l}. ${TAP} it, then ✏️ to change anything.`; if (it.pick) setTimeout(() => PhotoPick.open(b.id, it.t === 'carousel' ? 'add' : 'set'), 80); }
+  } else { const b = mkSec(it.t, it.p); if (it.w) b.w = it.w; placeSec(b); msg = `Added: ${it.l}. ${TAP} it, then ✏️ to change anything.`; if (it.pick) setTimeout(() => PhotoPick.open(b.id, it.t === 'carousel' ? 'add' : 'set'), 80); if (it.draw) setTimeout(() => drawBox(b.id), 80); }
   render(); save(); checkEmpty(); suggest(); markDid('add'); markDid(it.t || 'button');
   if (!it.pick) toast(msg); closeTray();
 }
