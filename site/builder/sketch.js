@@ -219,6 +219,21 @@ function drawLayout() {
   };
 })();
 // Toolbar: the Sketch menu
+// A box that opens a hidden page (only reachable by tapping that box)
+function addHiddenPageBox() {
+  checkpoint(); const b = mkSec('card', { emoji: '🔒', title: 'Tap to find out more', text: 'This box opens a hidden page.', w: 2 }); placeSec(b);
+  EditPanel.setTap(b, 'own'); const pg = scrById(b.tap.to); pg.title = 'More'; render(); save();
+  toast('Added a box with a hidden page. Tap 🔒 More at the top to add things to it.'); EditPanel.open(b.id);
+}
+{ const pages = TOOLS.find(g => g.l === 'Pages'); if (pages) pages.items.splice(2, 0, { e: '🔒', l: 'Box with a hidden page', d: 'A page that only opens when you tap this box', run: addHiddenPageBox }); }
+// Toolbar: the Photos menu
+function addPhoto(how) { checkpoint(); const b = mkSec('image', { h: 1 }); placeSec(b); render(); save(); checkEmpty(); setTimeout(() => how === 'cam' ? pickFile(b.id, true) : how === 'dev' ? pickFile(b.id, false) : PhotoPick.open(b.id, 'set'), 60); }
+TOOLS.splice(1, 0, { e: '📷', l: 'Photos', items: [
+  { e: '📷', l: 'Insert photo', d: 'Camera, your device or search', run: () => addPhoto() },
+  { e: '📸', l: 'Take a photo', d: 'Use the camera', run: () => addPhoto('cam') },
+  { e: '🖼️', l: 'From my device', d: 'A photo you already have', run: () => addPhoto('dev') },
+  { e: '🔎', l: 'Search pictures', d: 'Find a free photo of anything', run: () => addPhoto('find') },
+  { e: '🎞️', l: 'Swipe photos', d: 'Photos you swipe through', t: 'carousel', pick: true }] });
 TOOLS.splice(1, 0, { e: '✍️', l: 'Sketch', items: [
   { e: '✍️', l: 'Drawing box', d: 'Draw anything in a box', t: 'sketch', w: 2, draw: true },
   { e: '🌟', l: 'Drawn sticker', d: 'Your drawing, no box around it', t: 'sketch', w: 2, p: { st: 'clear' }, draw: true },
