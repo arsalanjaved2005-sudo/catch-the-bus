@@ -7,7 +7,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { BUILD_SYSTEM, ASK_SYSTEM } from './prompt.js';
 
-const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'empty'];
+const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'wxnow', 'daylight', 'goals', 'countdown', 'flags',
+  'ring', 'streak', 'level', 'leader', 'spin', 'dice', 'coin', 'mood', 'flash', 'quote', 'clock', 'carousel', 'empty'];
 
 // One shape per kind of change, so the AI fills in exactly the fields that change needs.
 // Every field is required: "" or 0 means "not needed" (the builder treats those as empty).
@@ -26,7 +27,7 @@ const OP_SHAPES = [
   opShape('renamePage', { page: str, name: str }),
   opShape('removePage', { page: str }),
   opShape('goPage', { page: str }),
-  opShape('look', { theme: { type: 'string', enum: ['serious', 'goofy', ''] }, pal: { type: 'string', enum: ['classic', 'ocean', 'forest', 'candy', 'sunset', 'night', ''] } }),
+  opShape('look', { theme: { type: 'string', enum: ['serious', 'goofy', 'pulse', 'bright', 'glass', ''] }, pal: { type: 'string', enum: ['classic', 'ocean', 'forest', 'candy', 'sunset', 'night', 'mono', 'mint', 'ice', 'violet', 'ember', 'lime', 'gold', 'oled', 'pop', 'grass', 'sky', 'grape', 'dark', 'aurora', 'deep', ''] } }),
   opShape('name', { name: str }),
   opShape('layout', { preset: { type: 'string', enum: ['stack', 'four', 'bigsmall', 'mosaic', 'dashboard', 'gallery'] }, page: str }),
   opShape('try', {})
@@ -87,11 +88,24 @@ const json = (data, status, headers) => new Response(JSON.stringify(data), { sta
 async function limit(env, req, device, kind) {
   const ip = req.headers.get('CF-Connecting-IP') || 'ip?';
   const dev = clip(device, 40).replace(/[^\w-]/g, '') || 'anon';
-  const perDevice = kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : num(env.BUILD_PER_DEVICE, 40);
+  const perDevice = kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : kind === 'pics' ? num(env.PICS_PER_DEVICE, 150) : num(env.BUILD_PER_DEVICE, 40);
   const perIp = num(env.PER_NETWORK, 1500); // a whole school can share one network
   const total = num(env.TOTAL_PER_DAY, 3000); // protects the bill
   const stub = env.LIMITS.get(env.LIMITS.idFromName('all'));
+  if (kind === 'pics') return stub.take([`pics|d|${dev}`, `pics|ip|${ip}`, 'pics|total'], [perDevice, perIp * 4, total * 10]); // picture searches cost nothing, so they get their own counts
   return stub.take([`${kind}|d|${dev}`, `ip|${ip}`, 'total'], [perDevice, perIp, total]);
+}
+
+// ---------- Picture search (Openverse: free-to-use photos, grown-up pictures filtered out) ----------
+const BLOCK = /\b(nude|naked|nsfw|sex|porn|gore|blood|corpse|dead body|kill|gun|weapon|drug|beer|wine|vodka|cigarette|bikini|lingerie)\w*/i;
+async function pics(url, env) {
+  const q = clip(url.searchParams.get('q'), 80).replace(/[^\p{L}\p{N}\s'-]/gu, ' ').trim();
+  const n = Math.min(20, num(url.searchParams.get('n'), 12));
+  if (!q || BLOCK.test(q)) return { pics: [] };
+  const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${n}&mature=false`, { headers: { 'User-Agent': 'app-builder-for-kids/1.0', Accept: 'application/json' }, cf: { cacheTtl: 86400, cacheEverything: true } });
+  if (!r.ok) return { pics: [], error: 'search_' + r.status };
+  const d = await r.json();
+  return { pics: (d.results || []).filter(p => p.url && !p.mature && !BLOCK.test(`${p.title || ''} ${(p.tags || []).map(t => t.name).join(' ')}`)).map(p => ({ src: p.url, thumb: p.thumbnail || '', title: clip(p.title, 80), by: clip(p.creator, 60), lic: String(p.license || '').toUpperCase() })) };
 }
 
 function textOf(msg) { return msg.content.filter(b => b.type === 'text').map(b => b.text).join(''); }
@@ -139,6 +153,11 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') return json({ ok: !!env.ANTHROPIC_API_KEY, model: env.MODEL || 'claude-haiku-5-5' }, 200, h);
+    if (req.method === 'GET' && url.pathname === '/pics') {
+      const lim = await limit(env, req, url.searchParams.get('device'), 'pics');
+      if (!lim.ok) return json({ error: 'limit', pics: [] }, 429, h);
+      try { return json(await pics(url, env), 200, { ...h, 'Cache-Control': 'public, max-age=3600' }); } catch { return json({ pics: [], error: 'offline' }, 502, h); }
+    }
     if (req.method !== 'POST' || !['/build', '/ask'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
     if (!env.ANTHROPIC_API_KEY) return json({ error: 'not_set_up' }, 503, h);
     if (Number(req.headers.get('Content-Length') || 0) > 60000) return json({ error: 'too_big' }, 413, h);
