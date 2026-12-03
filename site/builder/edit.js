@@ -184,7 +184,7 @@ const BASEFIELDS = {
   ask: [F('title', 'Title'), F('emoji', 'Emoji', 'emoji'), F('prompt', 'What the AI should do', 'long'), F('placeholder', 'Hint in the typing box'), F('button', 'Button words')],
   weather: [F('title', 'Title'), F('place', 'City')], chart: [F('title', 'Title'), F('place', 'City')],
   wxnow: [F('place', 'City')], air: [F('place', 'City')], daylight: [F('place', 'City')],
-  countdown: [F('title', 'What it counts to'), F('date', 'Date (YYYY-MM-DD)')]
+  countdown: [F('label', 'What it counts to'), F('emoji', 'Emoji', 'emoji')]
 };
 const fieldsOf = t => (window.WIDGETS && WIDGETS.info[t] && WIDGETS.info[t].fields) || BASEFIELDS[t] || [];
 const WEMO = ['💧', '🌍', '🔥', '⭐', '🏆', '📚', '🎯', '🚀', '🌲', '❤️', '⚡', '🎉', '🐶', '🍕', '😄', '🎵'];

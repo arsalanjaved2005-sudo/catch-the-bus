@@ -71,3 +71,10 @@ jobs:
             -d '{"device":"check-after-publish","prompt":"The person names a food. Say if it is an everyday food or a sometimes treat, in one friendly sentence.","input":"apple","appName":"Food checker"}')
           echo "$A" | jq .
           echo "$A" | jq -e '.answer | length > 0' > /dev/null
+          N=$(curl -sS -m 30 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"news","topic":"humanity"}')
+          echo "$N" | jq '{name, n: (.items | length), first: .items[0].title}'
+          echo "$N" | jq -e '.items | length > 0' > /dev/null
+          T=$(curl -sS -m 60 -X POST "$URL/today" -H 'Content-Type: application/json' \
+            -d '{"device":"check-after-publish","hour":8,"due":[{"title":"Lab 5","course":"BIO 180","whenText":"today 11:59pm"},{"title":"Essay draft","course":"ENGL 131","whenText":"Friday"}],"weather":"48°F, 80% chance of rain this afternoon","news":[{"title":"Aid convoy reaches families","source":"UN News"}]}')
+          echo "$T" | jq .
+          echo "$T" | jq -e '.summary | length > 0' > /dev/null
