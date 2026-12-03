@@ -1108,6 +1108,9 @@ function applyOps(ops) {
         glow.add(x.id);
       } else if (o.op === 'addPage') {
         const ns = addScreen(clip(o.name, 30) || undefined); ref[o.id || o.name] = ns.id; if (o.name) ref[o.name] = ns.id;
+      } else if (o.op === 'addReadyPage') {
+        const ns = makeReadyPage(o.kind, { place: o.place || undefined, teams: o.teams ? String(o.teams).split(/[,\s]+/).filter(Boolean) : undefined, symbols: o.symbols ? String(o.symbols).toUpperCase().split(/[,\s]+/).filter(Boolean) : undefined, q: o.topic || undefined, topic: o.topic || undefined }, clip(o.name, 30) || undefined);
+        if (ns) { ref[o.id || o.kind] = ns.id; goTo = ns.id; }
       } else if (o.op === 'renamePage') { const pg = pageOf(o.page); if (pg && o.name) pg.title = cap(clip(o.name, 30)); }
       else if (o.op === 'removePage') {
         const pg = pageOf(o.page); if (!pg || pg === home()) continue;
@@ -1249,6 +1252,8 @@ const TOOLS = [
     { e: '✅', l: 'Checklist', d: 'Things to tick off', t: 'check' },
     { e: '🎒', l: 'What to bring', d: 'A packing list', t: 'check', p: { title: 'Bring', items: ['Lunch', 'Water', ''] } }] },
   { e: '📄', l: 'Pages', items: [
+    ...Object.entries(READY_PAGES.DAILY).map(([k, p]) => ({ e: p.e, l: p.title + ' page', d: p.d, ready: k })),
+    ...Object.entries(READY_PAGES.PROJECT).map(([k, p]) => ({ e: p.e, l: p.title + ' page', d: 'Project: ' + p.d.charAt(0).toLowerCase() + p.d.slice(1), ready: k })),
     { e: '➡️', l: 'Button to a new page', d: 'Opens a new page', t: 'button', newPage: 'Page' },
     { e: '⬅️', l: 'Back button', d: 'Goes to the page before', t: 'button', p: { label: 'Back', to: 'back' } },
     { e: '🏆', l: 'Results page', d: 'A ready page + button', page: 'results' },
@@ -1291,6 +1296,7 @@ const TOOLS = [
     { e: '📖', l: 'Word of the day', d: 'A new word every day', t: 'daily', w: 2, p: { what: 'word' } },
     { e: '💬', l: 'Quote of the day', d: 'Something to think about', t: 'daily', w: 2, p: { what: 'quote' } },
     { e: '✅', l: 'To-do list', d: 'Add things, tick them off', t: 'todo' },
+    { e: '🧹', l: 'Chores & reminders', d: 'With times that remind you', t: 'chores' },
     { e: '💧', l: 'Water', d: 'Cups today', t: 'water' },
     { e: '😴', l: 'Sleep', d: 'Hours of sleep this week', t: 'sleep' },
     { e: '🔁', l: 'Habits', d: 'Daily habits with streaks', t: 'habits' },
@@ -1324,7 +1330,11 @@ function useTool(it) {
   if (it.run) { closeTray(); return it.run(); }
   checkpoint();
   let msg;
-  if (it.page) {
+  if (it.ready) {
+    const ns = makeReadyPage(it.ready); if (!ns) return;
+    editor.hist = []; state.cur = ns.id; sel = null;
+    msg = `Added a “${ns.title}” page. It's a tab at the bottom of your app.`;
+  } else if (it.page) {
     const pt = PAGE_TPLS[it.page], ns = addScreen(pt.title);
     ns.sections = pt.secs.map(({ type, ...p }) => mkSec(type, p)).concat([mkSec('button', { label: 'Back', to: 'back' })]);
     placeSec(mkSec('button', { label: pt.btn, to: ns.id }));
@@ -1373,9 +1383,12 @@ document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPane
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => openPanel(b.dataset.close, false));
 function renderTemplates() {
   $('tplList').innerHTML = `<p class="tHint">Start a new app. Your app stays saved under “Keep building”.</p>${tplGroups(l => `<div class="tpls side">${l.map(t => `<button class="tpl" type="button" data-id="${t.id}">${tplMini(t)}<b>${t.e} ${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>`)}
-    <p class="tHint" style="margin-top:16px">Ready pages: add a page to this app</p><div class="tGrid pages">${Object.entries(PAGE_TPLS).map(([k, p]) => `<button type="button" class="tItem" data-page="${k}"><span class="e">${{ results: '🏆', game: '🎮', map: '🗺️', about: '🙋', vote: '🗳️', facts: '💡' }[k]}</span><span><b>${esc(p.title)} page</b><small>A page + a button to it</small></span></button>`).join('')}</div>`;
+    <p class="tHint" style="margin-top:16px">Daily pages: add a whole page to this app</p><div class="tGrid pages">${Object.entries(READY_PAGES.DAILY).map(([k, p]) => `<button type="button" class="tItem" data-ready="${k}"><span class="e">${p.e}</span><span><b>${esc(p.title)}</b><small>${esc(p.d)}</small></span></button>`).join('')}</div>
+    <p class="tHint" style="margin-top:16px">Project pages</p><div class="tGrid pages">${Object.entries(READY_PAGES.PROJECT).map(([k, p]) => `<button type="button" class="tItem" data-ready="${k}"><span class="e">${p.e}</span><span><b>${esc(p.title)}</b><small>${esc(p.d)}</small></span></button>`).join('')}</div>
+    <p class="tHint" style="margin-top:16px">More pages: a page and a button to it</p><div class="tGrid pages">${Object.entries(PAGE_TPLS).map(([k, p]) => `<button type="button" class="tItem" data-page="${k}"><span class="e">${{ results: '🏆', game: '🎮', map: '🗺️', about: '🙋', vote: '🗳️', facts: '💡' }[k]}</span><span><b>${esc(p.title)} page</b><small>A page + a button to it</small></span></button>`).join('')}</div>`;
   $('tplList').querySelectorAll('.tpl').forEach(b => b.onclick = () => { save(true); openPanel('tplSide', false); editor.reset(); fromTemplate(tplById(b.dataset.id)); });
   $('tplList').querySelectorAll('[data-page]').forEach(b => b.onclick = () => { useTool({ page: b.dataset.page }); openPanel('tplSide', false); });
+  $('tplList').querySelectorAll('[data-ready]').forEach(b => b.onclick = () => { useTool({ ready: b.dataset.ready }); openPanel('tplSide', false); });
 }
 function renderBadge() {}
 
@@ -1523,12 +1536,14 @@ function wiz() {
     const apps = recentApps();
     el.innerHTML = `<h1 id="startTitle">Let's make an app!</h1><p class="say">How do you want to start?</p>
       <div class="ways">
-        <button class="way" type="button" data-w="q"><span class="e">🪄</span><span><b>Answer a few questions</b><span>I'll set it up for you, then you change anything.</span></span></button>
+        <button class="way" type="button" data-w="me"><span class="e">🎒</span><span><b>Made for me</b><span>3 quick taps: your school, weather, teams, stocks… Your own daily app.</span></span></button>
+        <button class="way" type="button" data-w="proj"><span class="e">🚀</span><span><b>A class project</b><span>Ready pages for your pitch: problem, solution, live data, team, vote.</span></span></button>
+        <button class="way" type="button" data-w="q"><span class="e">🪄</span><span><b>Describe my idea</b><span>Tell me your idea, I'll set it up, then you change anything.</span></span></button>
         <button class="way" type="button" data-w="t"><span class="e">🧩</span><span><b>Pick a template</b><span>Start from a game, a vote, a tracker and more.</span></span></button>
         <button class="way" type="button" data-w="b"><span class="e">✏️</span><span><b>Start with a blank app</b><span>Design it all yourself.</span></span></button>
         <a class="way" href="free/"><span class="e">🎨</span><span><b>Free design <small class="newTag">New</small></b><span>Text boxes, fonts, shapes and pictures anywhere. No phone frame.</span></span></a>
       </div>${apps.length ? `<p class="pLabel" style="margin-top:22px">Keep building</p><div class="ideas">${apps.map(a => `<button type="button" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>` : ''}`;
-    el.querySelectorAll('.way').forEach(b => b.onclick = () => { const w = b.dataset.w; if (w === 'q') W.step = 0; else if (w === 't') W.step = -2; else return fromTemplate(tplById('blank-app')); wiz(); });
+    el.querySelectorAll('.way').forEach(b => b.onclick = () => { const w = b.dataset.w; if (w === 'me' || w === 'proj') return QuickStart.open(w === 'me' ? 'personal' : 'project'); if (w === 'q') W.step = 0; else if (w === 't') W.step = -2; else return fromTemplate(tplById('blank-app')); wiz(); });
     el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { state = allApps()[b.dataset.id]; openEditor(); });
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {});
     return;
