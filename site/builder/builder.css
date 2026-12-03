@@ -451,6 +451,139 @@ button svg{width:18px;height:18px;flex:none}
 .tpl span{font-weight:400;color:var(--dim);font-size:12.5px;line-height:1.3}
 .secTools{font:600 13px/1 Inter,sans-serif}.secTools .sw{font-size:15px}.swatches{font-size:14px;line-height:1}
 
+/* ---------- Editor layout: tools across the top, AI helper on the left, the app in the middle, templates on the right ---------- */
+.app{grid-template-columns:minmax(290px,350px) minmax(0,1fr) minmax(240px,300px);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"top top top" "tools tools tools" "chat stage tpl"}
+.side{border-left:0;border-right:1px solid var(--line);flex-direction:column}
+.sideHead{display:flex;align-items:center;gap:8px;padding:12px 14px 6px;font:800 16px "Inter Tight",Inter,sans-serif}
+.sideHead b{display:flex;align-items:center;gap:6px}
+.aiLeft{margin-left:auto;font:600 12px Inter,sans-serif;color:var(--spark);white-space:nowrap}
+.sideX{display:none;margin-left:auto}
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:12px 16px 16px}
+.screens{grid-area:auto;flex-direction:row;flex-wrap:wrap;justify-content:center;border:0;padding:0;overflow:visible;gap:6px;width:100%}
+.scrBtn{min-height:38px;max-width:170px}.scrBtn .ic{display:none}.addScr{min-height:38px;padding:0 12px}
+.stage .phone{height:min(780px,calc(100vh - 186px));min-height:520px;flex:none}
+.tplSide{grid-area:tpl;border-left:1px solid var(--line);background:#fbfaf7;display:flex;flex-direction:column;min-height:0}
+.tplList{flex:1;overflow:auto;padding:4px 12px 18px}
+.tpls.side{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tpls.side .tpl{padding:6px;border-width:2px;border-radius:16px;gap:4px}
+.tpls.side .tpl .mini{height:96px;border-width:2px}
+.tpls.side .tpl b{font-size:13px}.tpls.side .tpl span{font-size:11.5px}
+.tGrid.pages{grid-template-columns:1fr}
+.tGrid.lays .e.lay{font-size:26px;color:var(--spark)}
+.mBar{display:none}
+.side .steps{margin-top:0}
+.ask{align-items:center}
+.ask .mic{width:44px;height:48px;padding:0;border-radius:14px;font-size:20px;flex:none}
+.ask .mic.on{background:#fff4ef;border-color:var(--spark);animation:pulse 1s ease-in-out infinite}
+.ask.busy input{background:#f6f4ef}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #ffd9cf}}
+.msg .mBtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.msg .mBtns button{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:#fbfaf7;font-size:13px}
+.msg .mBtns button.go{background:var(--spark);border-color:var(--spark);color:#fff}
+.msg .mBtns button:hover{border-color:var(--ink)}
+.msgs>.msg:not(:last-child) .mBtns{display:none}
+.msg.wait{color:var(--dim);background:linear-gradient(90deg,#fff 20%,#ffe9e2 50%,#fff 80%);background-size:200% 100%;animation:sheen 1.3s linear infinite}
+.msg.wait::before{content:"✨ ";}
+@keyframes sheen{to{background-position:-200% 0}}
+/* while the AI builds, the phone shimmers */
+.phone.building::after{content:"";position:absolute;inset:0;border-radius:37px;pointer-events:none;z-index:950;background:linear-gradient(110deg,transparent 30%,rgba(255,180,160,.35) 50%,transparent 70%);background-size:250% 100%;animation:sheen 1.4s linear infinite}
+@media(prefers-reduced-motion:reduce){.phone.building::after,.msg.wait,.ask .mic.on{animation:none}}
+
+/* ---------- The app page is a grid 4 squares wide ---------- */
+.appBody{padding:14px 12px 18px}
+.appGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(52px,auto);grid-auto-flow:row dense;gap:10px;align-content:start}
+.sec{margin:0;min-width:0}
+.s-empty,.s-text,.s-sticker,.s-space,.s-button{align-self:stretch}
+.s-button{align-items:center}
+.s-empty[data-w="1"] .fillChips,.s-empty[data-w="1"] p span,.s-empty[data-w="2"] p span{display:none}
+.s-empty p span{display:block}
+.s-empty[data-w="1"],.s-empty[data-w="2"]{padding:10px 6px}
+.s-empty[data-w="1"] p,.s-empty[data-w="2"] p{font-size:12px;margin:0}
+.s-empty[data-w="2"] .fillChips button{min-height:30px;padding:0 8px;font-size:12px}
+.s-tile[data-w="1"],.s-tile[data-w="2"]{flex-direction:column;align-items:stretch;gap:6px;padding:10px}
+.s-tile[data-w="1"]{padding:8px 6px}.s-tile[data-w="1"] .big{font-size:calc(20px * var(--sz,1))}.s-tile[data-w="1"] .ctrls{flex-direction:column}
+.s-tile[data-w="2"] .big{font-size:calc(28px * var(--sz,1))}
+.s-tile[data-w="1"] .lbl,.s-tile[data-w="1"] .sub{font-size:11px}
+.s-tile[data-w="1"] .ctrls,.s-tile[data-w="2"] .ctrls{gap:4px}
+.s-tile[data-w="1"] .ctrls button,.s-tile[data-w="2"] .ctrls button{flex:1;min-width:0;min-height:34px;padding:0 4px;font-size:13px}
+.s-tile[data-w="1"] .bar{display:none}
+.s-card[data-w="1"]{padding:10px}.s-card[data-w="1"] h3{font-size:14px}.s-card[data-w="1"] p{font-size:12px}
+.s-card[data-w="2"]{padding:12px}.s-card[data-w="2"] h3{font-size:16px}.s-card[data-w="2"] p{font-size:13.5px}
+.s-hero[data-w="2"] h2,.s-hero[data-w="3"] h2{font-size:20px}
+.s-sticker[data-w="1"]{font-size:calc(44px * var(--sz,1))}
+.s-button[data-w="1"] .appBtn{font-size:calc(13px * var(--sz,1));padding:0 6px;min-height:48px}
+.s-button[data-w="1"] .appBtn svg{display:none}
+.s-text[data-w="1"]{font-size:calc(13px * var(--sz,1))}
+.s-list[data-w="2"] .row{gap:6px;padding:8px 10px}.s-list[data-w="2"] .row .dist{display:none}.s-list[data-w="2"] .lh{font-size:13px;padding:10px 10px 4px}
+.s-map,.s-image{min-height:var(--mh,220px);height:100%}
+.sec[data-w="1"] .liveChip,.sec[data-w="2"] .mapBtn{font-size:10px}
+/* box tools in a grid */
+.secTools{flex-wrap:wrap;width:max-content;max-width:300px;justify-content:flex-end}
+.lefty>.secTools{right:auto;left:6px;justify-content:flex-start}
+.lefty>.swatches,.lefty>.sizePick{right:auto;left:6px}
+.secTools .nm{cursor:grab;touch-action:none;padding:0 10px;width:auto}
+.dragging{opacity:.55;outline:3px dashed var(--focus);outline-offset:2px}
+.sizePick{position:absolute;top:20px;right:10px;z-index:650;display:none;grid-template-columns:repeat(4,auto);gap:6px;width:max-content;max-width:256px;background:#fff;border-radius:14px;padding:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);font:600 11px/1.1 Inter,sans-serif;color:#17213a}
+.sel>.sizePick.on{display:grid}
+.sizePick button{flex-direction:column;gap:4px;min-height:54px;padding:4px 6px;border-radius:10px;border:1px solid #e3e7ef;background:#fbfbfd;font-size:11px}
+.sizePick button:hover:not(:disabled){border-color:var(--focus)}
+.sizePick button:disabled{opacity:.35;cursor:not-allowed}
+.sizePick p{grid-column:1/-1;margin:2px 2px 0;font-weight:500;color:#5c6780}
+.szi{display:grid;grid-template-columns:repeat(var(--w),8px);grid-auto-rows:8px;gap:2px}
+.szi i{background:var(--focus);border-radius:2px}
+.grip{position:absolute;right:-6px;bottom:-6px;z-index:640;width:22px;height:22px;border-radius:50%;background:var(--focus);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:nwse-resize;touch-action:none;display:none}
+.mode-edit .sel>.grip{display:block}
+.glow{animation:glow 2.4s ease-out}
+@keyframes glow{0%,60%{box-shadow:0 0 0 3px var(--spark),0 0 22px rgba(255,90,54,.55)}100%{box-shadow:0 0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){.glow{animation:none}}
+
+/* Smart box */
+.s-rule{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:14px 12px;transition:background .3s}
+.s-rule.lit{background:var(--rc);color:var(--rt);border-color:transparent}
+.s-rule .rEmo{font-size:34px;line-height:1}
+.s-rule .rSay{font:800 20px/1.15 "Inter Tight",Inter,sans-serif}
+.t-goofy .s-rule .rSay{font-family:Fredoka,sans-serif;font-weight:700}
+.s-rule .rVal{font-size:12px;opacity:.75}
+.s-rule[data-w="1"]{padding:8px 6px}.s-rule[data-w="1"] .rEmo{font-size:24px}.s-rule[data-w="1"] .rSay{font-size:13px}.s-rule[data-w="1"] .rVal{font-size:10px}
+.s-rule[data-w="2"] .rSay{font-size:16px}
+/* Ask AI box */
+.s-ask{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.askHead{display:flex;align-items:center;gap:8px}
+.askHead .emo{font-size:26px;line-height:1}
+.askHead h3{margin:0;font:800 17px/1.2 "Inter Tight",Inter,sans-serif;outline:none}
+.t-goofy .askHead h3{font:700 18px/1.2 Fredoka,sans-serif}
+.askJob{margin:0;font-size:12.5px;color:var(--sDim);background:rgba(0,0,0,.04);border-radius:10px;padding:6px 8px;outline:none}
+.askJob::before{content:"AI's job: ";font-weight:700}
+.askF{display:flex;gap:6px}
+.askF input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid var(--cLine);background:var(--sBg);padding:0 12px;font-size:16px;color:var(--sInk)}
+.askF button{min-height:44px;border-radius:12px;background:var(--bcol,var(--accent));color:#fff;padding:0 14px}
+.askF button:disabled{opacity:.6}
+.askOut{font-size:15px;line-height:1.4;white-space:pre-wrap}
+.askOut:empty{display:none}
+.askOut.wait{color:var(--sDim)}
+[data-ph]:empty::before{content:attr(data-ph);opacity:.45}
+
+/* ---------- Tablets and phones: one column, panels slide up from the bottom ---------- */
+@media(max-width:1100px){.app{grid-template-columns:minmax(270px,320px) minmax(0,1fr) 0}.tplSide{position:fixed;top:0;right:0;bottom:0;width:min(340px,92vw);z-index:2000;transform:translateX(105%);transition:transform .25s;box-shadow:-10px 0 40px rgba(0,0,0,.2)}.tplSide.open{transform:none}.tplSide .sideX{display:inline-flex}.mBar{display:flex;position:fixed;right:16px;bottom:calc(var(--bot) + 16px);z-index:1500}.mBar [data-open=aiSide]{display:none}.mBar button{box-shadow:0 6px 18px rgba(0,0,0,.18)}}
+@media(max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"top" "tools" "stage" "mbar"}
+  .stage{padding:0;gap:0;align-items:stretch}
+  .screens{order:2;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:6px 8px;border-top:1px solid var(--line)}
+  .stage .phone{flex:1;height:auto;min-height:0}
+  .side,.tplSide{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;z-index:2000;height:min(78vh,640px);border:0;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .25s;display:flex;flex-direction:column;background:#fbfaf7}
+  .side.open,.tplSide.open{transform:none}
+  .sideX{display:inline-flex}
+  .side .msgs{max-height:none;flex:1;min-height:0;padding:6px 12px}
+  .mBar{display:flex;position:static;grid-area:mbar;gap:8px;padding:8px 10px calc(var(--bot) + 8px);border-top:1px solid var(--line);background:#fbfaf7}
+  .mBar [data-open=aiSide]{display:inline-flex}
+  .mBar button{flex:1;min-height:48px;box-shadow:none}
+  .mBar span{font-size:18px}
+  .appBody{padding:12px 10px 16px}.appGrid{gap:8px}
+}
+@media(prefers-reduced-motion:reduce){.side,.tplSide{transition:none}}
+.mode-edit .sec.sel{overflow:visible;z-index:5}
+.mode-edit .sec.sel>.mapEl,.mode-edit .sec.sel>.qMap{border-radius:inherit}
+.tools{z-index:1000}
 /* ---------- Ready-made world games (games.js) ---------- */
 .tplCat{margin:18px 0 8px;font:800 13px "Inter Tight",Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .tTray .tplCat{margin:10px 0 6px}

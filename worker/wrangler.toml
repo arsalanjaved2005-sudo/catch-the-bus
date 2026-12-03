@@ -1,0 +1,21 @@
+# The App Builder's AI helper. Deployed by .github/workflows/ai-helper.yml
+name = "app-builder-ai"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+MODEL = "claude-haiku-5-5"
+ALLOWED_ORIGINS = "https://arsalanjaved2005-sudo.github.io"
+BUILD_PER_DEVICE = "40"   # AI building turns per phone or laptop per day
+ASK_PER_DEVICE = "30"     # Ask-AI box answers per phone or laptop per day
+PER_NETWORK = "1500"      # per internet connection (a whole school can share one)
+TOTAL_PER_DAY = "3000"    # everything together, protects the bill
+
+[[durable_objects.bindings]]
+name = "LIMITS"
+class_name = "Limits"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limits"]

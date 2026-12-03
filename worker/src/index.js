@@ -1,0 +1,163 @@
+// AI helper for the App Builder.
+// A tiny private server: it keeps the Claude API key secret, checks daily limits, and talks to Claude.
+//   POST /build  { device, message, app, history }  -> { reply, question, choices, ops, left }
+//   POST /ask    { device, prompt, input, appName }  -> { answer, left }
+//   GET  /       -> { ok, model }
+import Anthropic from '@anthropic-ai/sdk';
+import { DurableObject } from 'cloudflare:workers';
+import { BUILD_SYSTEM, ASK_SYSTEM } from './prompt.js';
+
+const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'empty'];
+const OPS = ['add', 'change', 'remove', 'move', 'addPage', 'renamePage', 'removePage', 'goPage', 'look', 'name', 'layout', 'try'];
+
+const BUILD_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['reply', 'ops'],
+  properties: {
+    reply: { type: 'string' },
+    question: { type: 'string' },
+    choices: { type: 'array', items: { type: 'string' } },
+    ops: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['op'],
+        properties: {
+          op: { type: 'string', enum: OPS },
+          type: { type: 'string', enum: TYPES },
+          props: { type: 'string' },
+          w: { type: 'integer' },
+          h: { type: 'integer' },
+          id: { type: 'string' },
+          page: { type: 'string' },
+          into: { type: 'string' },
+          after: { type: 'string' },
+          name: { type: 'string' },
+          theme: { type: 'string', enum: ['serious', 'goofy'] },
+          pal: { type: 'string', enum: ['classic', 'ocean', 'forest', 'candy', 'sunset', 'night'] },
+          preset: { type: 'string', enum: ['stack', 'four', 'bigsmall', 'mosaic', 'dashboard', 'gallery'] }
+        }
+      }
+    }
+  }
+};
+
+// ---------- Daily limits (one small Durable Object keeps the counts) ----------
+export class Limits extends DurableObject {
+  // Adds one to each counter if all are under their caps. Returns { ok, left }.
+  async take(keys, caps) {
+    const day = new Date().toISOString().slice(0, 10);
+    const full = keys.map(k => `${day}|${k}`);
+    const now = await this.ctx.storage.get(full);
+    const vals = full.map(k => now.get(k) || 0);
+    if (vals.some((v, i) => v >= caps[i])) return { ok: false, left: 0 };
+    const put = {}; full.forEach((k, i) => { put[k] = vals[i] + 1; });
+    await this.ctx.storage.put(put);
+    if (Math.random() < 0.02) this.ctx.storage.setAlarm(Date.now() + 1000);
+    return { ok: true, left: caps[0] - vals[0] - 1 };
+  }
+  // Clean out older days now and then.
+  async alarm() {
+    const day = new Date().toISOString().slice(0, 10);
+    const all = await this.ctx.storage.list({ limit: 5000 });
+    const old = [...all.keys()].filter(k => !k.startsWith(day));
+    for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
+  }
+}
+
+const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
+const clip = (s, n) => String(s ?? '').slice(0, n);
+
+function cors(req, env) {
+  const origin = req.headers.get('Origin') || '';
+  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const ok = allowed.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  return {
+    'Access-Control-Allow-Origin': ok ? origin : (allowed[0] || '*'),
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin'
+  };
+}
+const json = (data, status, headers) => new Response(JSON.stringify(data), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
+
+async function limit(env, req, device, kind) {
+  const ip = req.headers.get('CF-Connecting-IP') || 'ip?';
+  const dev = clip(device, 40).replace(/[^\w-]/g, '') || 'anon';
+  const perDevice = kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : num(env.BUILD_PER_DEVICE, 40);
+  const perIp = num(env.PER_NETWORK, 1500); // a whole school can share one network
+  const total = num(env.TOTAL_PER_DAY, 3000); // protects the bill
+  const stub = env.LIMITS.get(env.LIMITS.idFromName('all'));
+  return stub.take([`${kind}|d|${dev}`, `ip|${ip}`, 'total'], [perDevice, perIp, total]);
+}
+
+function textOf(msg) { return msg.content.filter(b => b.type === 'text').map(b => b.text).join(''); }
+
+async function build(body, env, client) {
+  const message = clip(body.message, 600).trim();
+  if (!message) return { status: 400, data: { error: 'empty' } };
+  const app = JSON.stringify(body.app ?? {}).slice(0, 24000);
+  const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
+    .map(h => `${h.who === 'me' ? 'Student' : 'You'}: ${clip(h.text, 300)}`).join('\n');
+  const user = `${history ? `Recent chat:\n${history}\n\n` : ''}The app right now:\n${app}\n\nThe student says: ${message}`;
+  const res = await client.messages.create({
+    model: env.MODEL || 'claude-haiku-5-5',
+    max_tokens: 6000,
+    cache_control: { type: 'ephemeral' },
+    system: BUILD_SYSTEM,
+    output_config: { effort: env.BUILD_EFFORT || 'low', format: { type: 'json_schema', schema: BUILD_SCHEMA } },
+    messages: [{ role: 'user', content: user }]
+  });
+  if (res.stop_reason === 'refusal') return { status: 200, data: { reply: "I can't help with that one. Want to add a game or a fun fact instead?", ops: [] } };
+  if (res.stop_reason === 'max_tokens') return { status: 200, data: { reply: 'That was a lot at once! Try asking for one or two things at a time.', ops: [] } };
+  let out;
+  try { out = JSON.parse(textOf(res)); } catch { return { status: 502, data: { error: 'bad_output' } }; }
+  return { status: 200, data: { reply: clip(out.reply, 600), question: clip(out.question, 300), choices: (out.choices || []).slice(0, 4).map(c => clip(c, 60)), ops: (out.ops || []).slice(0, 40) } };
+}
+
+async function ask(body, env, client) {
+  const input = clip(body.input, 400).trim();
+  const job = clip(body.prompt, 600).trim() || 'Answer the question in a friendly way.';
+  if (!input) return { status: 400, data: { error: 'empty' } };
+  const res = await client.messages.create({
+    model: env.MODEL || 'claude-haiku-5-5',
+    max_tokens: 1500,
+    system: ASK_SYSTEM,
+    output_config: { effort: 'low' },
+    messages: [{ role: 'user', content: `The app is called: ${clip(body.appName, 60)}\nYour job from the student who made it: ${job}\n\nThe person using the app wrote:\n${input}` }]
+  });
+  if (res.stop_reason === 'refusal') return { status: 200, data: { answer: "I can't answer that one. Try asking something else!" } };
+  return { status: 200, data: { answer: clip(textOf(res).trim(), 800) || 'Hmm, I am not sure. Try asking another way!' } };
+}
+
+export default {
+  async fetch(req, env) {
+    const h = cors(req, env);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
+    const url = new URL(req.url);
+    if (req.method === 'GET' && url.pathname === '/') return json({ ok: !!env.ANTHROPIC_API_KEY, model: env.MODEL || 'claude-haiku-5-5' }, 200, h);
+    if (req.method !== 'POST' || !['/build', '/ask'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
+    if (!env.ANTHROPIC_API_KEY) return json({ error: 'not_set_up' }, 503, h);
+    if (Number(req.headers.get('Content-Length') || 0) > 60000) return json({ error: 'too_big' }, 413, h);
+
+    let body;
+    try { body = await req.json(); } catch { return json({ error: 'bad_json' }, 400, h); }
+    const kind = url.pathname === '/ask' ? 'ask' : 'build';
+    const lim = await limit(env, req, body.device, kind);
+    if (!lim.ok) return json({ error: 'limit', left: 0 }, 429, h);
+
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 45000 });
+    try {
+      const r = kind === 'ask' ? await ask(body, env, client) : await build(body, env, client);
+      return json({ ...r.data, left: lim.left }, r.status, h);
+    } catch (e) {
+      if (e instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 503, h);
+      if (e instanceof Anthropic.AuthenticationError) return json({ error: 'not_set_up' }, 503, h);
+      if (e instanceof Anthropic.APIError) return json({ error: 'ai_error', status: e.status }, 502, h);
+      return json({ error: 'offline' }, 502, h);
+    }
+  }
+};
