@@ -39,19 +39,27 @@ export function parseNews(xml, max = 8) {
   return out;
 }
 
-// A Canvas calendar link, cleaned up. Returns a https URL string, or '' if it isn't one.
-export function canvasLink(raw) {
+// A private calendar link (Canvas, Google, Outlook, iCloud), cleaned up. Returns a https URL string, or '' if it isn't one.
+// Only calendar-shaped links get through, so the server can't be used to fetch anything else.
+export function calLink(raw) {
   let s = String(raw || '').trim();
-  if (s.startsWith('webcal://')) s = 'https://' + s.slice(9);
+  if (/^webcals?:\/\//i.test(s)) s = 'https://' + s.replace(/^webcals?:\/\//i, '');
   let u; try { u = new URL(s); } catch { return ''; }
   if (u.protocol !== 'https:' || u.username || u.password || u.port) return '';
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname)) return '';
-  if (!/^\/feeds\/calendars\/[\w-]+\.ics$/i.test(u.pathname)) return '';
-  return `https://${u.hostname}${u.pathname}`;
+  const h = u.hostname.toLowerCase(), p = u.pathname;
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) || p.includes('..')) return '';
+  const ok =
+    /^\/feeds\/calendars\/[\w-]+\.ics$/i.test(p) || // Canvas (any school)
+    (h === 'calendar.google.com' && /^\/calendar\/ical\/[^/]+\/[^/]+\/[\w-]+\.ics$/i.test(p)) ||
+    (/^outlook\.(office365|office|live)\.com$/.test(h) && /^\/owa\/calendar\/[^?#]+\.ics$/i.test(p)) ||
+    (/^p\d+-(caldav|calendars)\.icloud\.com$/.test(h) && /^\/published\/\d\/[\w-]+$/.test(p));
+  if (!ok) return '';
+  return `https://${h}${p}`;
 }
+export const canvasLink = raw => { const u = calLink(raw); return /\/feeds\/calendars\//.test(u) ? u : ''; };
 
-// iCalendar date -> { iso, allDay }. Times with a TZID are read as Pacific-ish local time is unknown here,
-// so they are returned without a zone and the phone reads them as its own local time.
+// iCalendar date -> { iso, allDay }. Times with a zone name are returned without a zone,
+// so the phone reads them as its own local time (right for students in the same time zone).
 function icsDate(key, val) {
   const allDay = /VALUE=DATE(?!-)/i.test(key) || /^\d{8}$/.test(val);
   const m = val.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/);
@@ -61,33 +69,75 @@ function icsDate(key, val) {
   return { iso: `${y}-${mo}-${d}T${h}:${mi}:${se}${z ? 'Z' : ''}`, allDay: false };
 }
 const icsText = s => s.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
-
-// Canvas .ics text -> events between `from` and `to` (Dates), soonest first.
-export function parseCalendar(ics, from, to, max = 40) {
-  const lines = String(ics || '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+// Moves an iso date/time by whole days or months, keeping the same clock time.
+function shift(iso, days, months = 0) {
+  const t = iso.length === 10 ? iso + 'T00:00:00' : iso, z = t.endsWith('Z');
+  const d = new Date(z ? t : t + 'Z');
+  if (months) d.setUTCMonth(d.getUTCMonth() + months);
+  d.setUTCDate(d.getUTCDate() + days);
+  const out = d.toISOString().slice(0, 19);
+  return iso.length === 10 ? out.slice(0, 10) : out + (z ? 'Z' : '');
+}
+const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+const dow = iso => new Date((iso.length === 10 ? iso + 'T12:00:00' : iso.slice(0, 19)) + 'Z').getUTCDay();
+// Every start time of a repeating event (FREQ DAILY / WEEKLY / MONTHLY / YEARLY, INTERVAL, BYDAY, COUNT, UNTIL) up to `to`.
+function repeats(start, rule, toIso, cap = 400) {
+  const r = Object.fromEntries(rule.split(';').map(x => x.split('=')));
+  const n = Math.max(1, parseInt(r.INTERVAL, 10) || 1), count = parseInt(r.COUNT, 10) || 0;
+  const until = r.UNTIL ? icsDate('', r.UNTIL).iso : '';
   const out = [];
+  const push = iso => { if (until && iso.slice(0, 10) > until.slice(0, 10)) return false; if (iso.slice(0, 10) > toIso.slice(0, 10)) return false; out.push(iso); return !(count && out.length >= count) && out.length < cap; };
+  if (r.FREQ === 'WEEKLY') {
+    const days = (r.BYDAY ? r.BYDAY.split(',').map(d => DAYS.indexOf(d.slice(-2))) : [dow(start)]).filter(d => d >= 0).sort();
+    let week = shift(start, -dow(start)); // Sunday of the first week
+    for (let i = 0; i < 520; i++, week = shift(week, 7 * n)) {
+      for (const d of days) { const iso = shift(week, d); if (iso < start) continue; if (!push(iso)) return out; }
+    }
+    return out;
+  }
+  const step = { DAILY: [n, 0], MONTHLY: [0, n], YEARLY: [0, 12 * n] }[r.FREQ];
+  if (!step) return [start];
+  for (let i = 0, iso = start; i < 1000; i++, iso = shift(start, step[0] * i, step[1] * i)) if (!push(iso)) return out;
+  return out;
+}
+
+// Calendar .ics text -> events between `from` and `to` (Dates), soonest first. Repeating events are spread out.
+export function parseCalendar(ics, from, to, max = 60) {
+  const lines = String(ics || '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+  const evs = [], moved = new Set();
   let ev = null;
   for (const line of lines) {
-    if (line === 'BEGIN:VEVENT') { ev = {}; continue; }
-    if (line === 'END:VEVENT') {
-      if (ev && ev.title && ev.start) {
-        const t = ev.start.allDay ? new Date(ev.start.iso + 'T23:59:00') : new Date(ev.start.iso);
-        if (t >= from && t <= to) {
-          // Canvas puts the class in square brackets at the end: "Lab 5 [BIO 180 A Au 26: Intro Biology]"
-          const m = ev.title.match(/^(.*?)\s*\[([^\]]+)\]\s*$/);
-          const course = m ? m[2].replace(/:.*$/, '').trim() : '';
-          out.push({ title: (m ? m[1] : ev.title).slice(0, 160), course: course.slice(0, 40), when: ev.start.iso, allDay: ev.start.allDay, link: ev.link || '', kind: /assignment/i.test(ev.uid || '') ? 'due' : 'event' });
-        }
-      }
-      ev = null; continue;
-    }
+    if (line === 'BEGIN:VEVENT') { ev = { ex: [] }; continue; }
+    if (line === 'END:VEVENT') { if (ev && ev.title && ev.start) { evs.push(ev); if (ev.recId) moved.add(ev.uid + '|' + ev.recId); } ev = null; continue; }
     if (!ev) continue;
     const i = line.indexOf(':'); if (i < 0) continue;
     const key = line.slice(0, i), val = line.slice(i + 1), name = key.split(';')[0].toUpperCase();
     if (name === 'SUMMARY') ev.title = icsText(val);
     else if (name === 'DTSTART') ev.start = icsDate(key, val);
+    else if (name === 'DTEND') ev.end = icsDate(key, val);
     else if (name === 'URL') ev.link = /^https:\/\//.test(val) ? val.trim() : '';
     else if (name === 'UID') ev.uid = val;
+    else if (name === 'LOCATION') ev.where = icsText(val).slice(0, 80);
+    else if (name === 'RRULE') ev.rule = val;
+    else if (name === 'EXDATE') for (const v of val.split(',')) { const d = icsDate(key, v); if (d) ev.ex.push(d.iso.slice(0, 16)); }
+    else if (name === 'RECURRENCE-ID') { const d = icsDate(key, val); if (d) ev.recId = d.iso.slice(0, 16); }
+    else if (name === 'STATUS' && /CANCELLED/i.test(val)) ev.cancelled = true;
+  }
+  const toIso = to.toISOString(), out = [];
+  const len = e => e.end && !e.start.allDay ? (new Date(e.end.iso) - new Date(e.start.iso)) : 0;
+  for (const e of evs) {
+    if (e.cancelled) continue;
+    const starts = e.rule && !e.recId ? repeats(e.start.iso, e.rule, toIso) : [e.start.iso];
+    const m = e.title.match(/^(.*?)\s*\[([^\]]+)\]\s*$/); // Canvas: "Lab 5 [BIO 180 A Au 26: Intro Biology]"
+    for (const iso of starts) {
+      if (e.ex.includes(iso.slice(0, 16)) || (!e.recId && moved.has(e.uid + '|' + iso.slice(0, 16)))) continue;
+      const t = e.start.allDay ? new Date(iso + 'T23:59:00') : new Date(iso);
+      if (t < from || t > to) continue;
+      const end = len(e) ? new Date(t.getTime() + len(e)) : null;
+      out.push({ title: (m ? m[1] : e.title).slice(0, 160), course: m ? m[2].replace(/:.*$/, '').trim().slice(0, 40) : '', when: iso, allDay: e.start.allDay,
+        end: end && !iso.endsWith('Z') ? end.toISOString().slice(0, 19) : end ? end.toISOString().slice(0, 19) + 'Z' : '', where: e.where || '', link: e.link || '',
+        kind: /assignment/i.test(e.uid || '') ? 'due' : 'event' });
+    }
   }
   out.sort((a, b) => (a.when < b.when ? -1 : 1));
   return out.slice(0, max);
@@ -105,8 +155,8 @@ export async function getNews(topic) {
 }
 
 // A student's Canvas calendar: what's due from yesterday to two weeks out. Never cached, never stored.
-export async function getCanvas(raw) {
-  const url = canvasLink(raw);
+export async function getCanvas(raw, cal = false) {
+  const url = cal ? calLink(raw) : canvasLink(raw);
   if (!url) return { status: 400, data: { error: 'bad_link' } };
   const r = await fetch(url, { headers: UA, redirect: 'follow', cf: { cacheTtl: 0, cacheEverything: false } });
   if (r.status === 404 || r.status === 401 || r.status === 403) return { status: 404, data: { error: 'link_dead' } };
