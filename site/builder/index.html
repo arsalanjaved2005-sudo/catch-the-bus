@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="../vendor/leaflet.css">
 <link rel="stylesheet" href="builder.css">
 <link rel="stylesheet" href="looks.css">
+<link rel="stylesheet" href="appmode.css">
 </head>
 <body>
 
@@ -80,7 +81,8 @@
     <h2 id="shareTitle">Share your app</h2>
     <p class="say">Anyone can scan this with their phone camera to open your app.</p>
     <div id="qrBox" class="qrBox"></div>
-    <div class="linkRow"><input id="shLink" readonly aria-label="Link to your app"><button id="shCopy" class="primary">Copy</button></div>
+    <div class="linkRow"><input id="shLink" readonly aria-label="Link to your app"><button id="shCopy" class="primary">Copy</button><button id="shSend" class="primary" hidden>Send</button></div>
+    <ol class="shPhone"><li><i>1</i><span>Scan the code with a phone camera, or send the link.</span></li><li><i>2</i><span>Your app opens on the phone, full screen.</span></li><li><i>3</i><span>To keep it, tap <b>⋯</b> at the top, then <b>Put on my home screen</b>. Now it has its own icon, like a real app!</span></li></ol>
     <p id="shNote" class="shNote"></p>
   </div>
 </div>
@@ -94,5 +96,6 @@
 <script src="live.js"></script>
 <script src="ai-config.js"></script>
 <script src="builder.js"></script>
+<script src="appmode.js"></script>
 </body>
 </html>

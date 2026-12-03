@@ -1176,7 +1176,7 @@ function startPreview() {
 }
 function exitPreview() {
   previewer.reset(); $('preview').hidden = true;
-  if (shared) { shared = false; $('preview').classList.remove('shared'); $('pExit').innerHTML = ICON.back + 'Edit'; history.replaceState(null, '', location.pathname); state.name = state.name + ' (my copy)'; state.steps = null; openEditor(); say(`This is your own copy of “${state.name.replace(' (my copy)', '')}”. Change anything you like!`); return; }
+  if (shared) { window.AppMode && AppMode.leave(); shared = false; $('preview').classList.remove('shared'); $('pExit').innerHTML = ICON.back + 'Edit'; history.replaceState(null, '', location.pathname); state.name = state.name + ' (my copy)'; state.steps = null; openEditor(); say(`This is your own copy of “${state.name.replace(' (my copy)', '')}”. Change anything you like!`); return; }
   render();
 }
 $('pExit').onclick = exitPreview;
@@ -1364,6 +1364,8 @@ async function openShare() {
 $('bShare').onclick = openShare;
 $('shClose').onclick = () => { $('share').hidden = true; };
 $('share').onclick = e => { if (e.target === $('share')) $('share').hidden = true; };
+$('shSend').hidden = !navigator.share;
+$('shSend').onclick = async () => { try { await navigator.share({ title: state.name, text: `Try my app: ${state.name}`, url: $('shLink').value }); } catch {} };
 $('shCopy').onclick = async () => { try { await navigator.clipboard.writeText($('shLink').value); toast('Link copied!'); } catch { $('shLink').select(); toast('Press Ctrl+C (or hold and copy) to copy the link.'); } };
 
 let shared = false;
@@ -1373,6 +1375,7 @@ async function openShared(code) {
   $('start').hidden = true; $('preview').hidden = false; $('preview').classList.add('shared'); $('preview').classList.toggle('goofy', state.theme === 'goofy');
   $('pExit').innerHTML = '✏️ Make my own copy';
   previewer.hist = []; previewer.show(state.cur);
+  window.AppMode && AppMode.enter(state, code);
   return true;
 }
 
