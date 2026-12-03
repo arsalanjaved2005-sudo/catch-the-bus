@@ -41,19 +41,36 @@
   // ---------- Widgets the builder already has ----------
   const W = window.WIDGETS || { types: {}, info: {}, defaults: {}, sizes: {}, mystuff: [] }, G = window.GAMES || { types: {}, info: {} }, L = window.LIVEDATA || { types: {}, names: {} };
   const WTYPES = Object.assign({}, G.types, W.types, L.types);
-  const wName = t => (W.info[t] && W.info[t].name) || (G.info[t] && G.info[t].name) || L.names[t] || t;
-  const wEmoji = t => (W.info[t] && W.info[t].e) || (G.info[t] && G.info[t].e) || (t === 'weather' ? '🌤️' : t === 'chart' ? '📈' : '🧩');
-  const wDesc = t => (W.info[t] && W.info[t].d) || (G.info[t] && G.info[t].d) || (t === 'weather' ? 'Weather for any city' : 'A live chart');
-  const wDefaults = t => { const d = (typeof W.defaults === 'function' ? W.defaults(t) : W.defaults[t]) || (G.defaults && G.defaults(t)) || (t === 'weather' || t === 'chart' ? { place: 'Seattle' } : {}); return clone(d || {}); };
+  // Ask AI: people using the app type a question and a tiny AI answers, doing the job the student gave it
+  WTYPES.askai = {
+    mount(el, x) {
+      el.innerHTML = '<div class="askHd"><span class="e"></span><b></b></div><form class="askF" autocomplete="off"><input maxlength="300" aria-label="Your question"><button type="submit"></button></form><div class="askOut" aria-live="polite"></div>';
+      const f = el.querySelector('form'), inp = f.querySelector('input'), btn = f.querySelector('button'), out = el.querySelector('.askOut');
+      inp.addEventListener('keydown', e => e.stopPropagation());
+      f.onsubmit = async e => {
+        e.preventDefault(); e.stopPropagation(); const q = inp.value.trim(); if (!q || btn.disabled) return;
+        out.className = 'askOut wait'; out.textContent = '✨ Thinking…'; btn.disabled = true;
+        let a; try { const d = await AI.post('/ask', { prompt: x.prompt, input: q, appName: doc ? doc.name : '' }); a = d.answer; } catch (err) { a = err.code === 'limit' ? 'The AI has answered a lot today. Try again tomorrow!' : 'The AI couldn’t answer right now. Try again soon.'; }
+        btn.disabled = false; out.className = 'askOut'; out.textContent = a || 'Hmm, try asking another way!';
+      };
+      const upd = xx => { x = xx; el.querySelector('.e').textContent = xx.emoji || '🤖'; el.querySelector('b').textContent = xx.title || 'Ask me anything'; inp.placeholder = xx.placeholder || 'Type a question…'; btn.textContent = xx.button || 'Ask'; };
+      upd(x); return { update: upd };
+    }
+  };
+  const AINFO = { askai: { name: 'Ask AI', e: '🤖', d: 'People ask, a tiny AI answers', fields: [['title', 'Title'], ['emoji', 'Emoji', 'emoji'], ['prompt', 'The AI’s job', 'long'], ['placeholder', 'Hint in the box'], ['button', 'Button words']] } };
+  const wName = t => (AINFO[t] && AINFO[t].name) || (W.info[t] && W.info[t].name) || (G.info[t] && G.info[t].name) || L.names[t] || t;
+  const wEmoji = t => (AINFO[t] && AINFO[t].e) || (W.info[t] && W.info[t].e) || (G.info[t] && G.info[t].e) || (t === 'weather' ? '🌤️' : t === 'chart' ? '📈' : '🧩');
+  const wDesc = t => (AINFO[t] && AINFO[t].d) || (W.info[t] && W.info[t].d) || (G.info[t] && G.info[t].d) || (t === 'weather' ? 'Weather for any city' : 'A live chart');
+  const wDefaults = t => { if (t === 'askai') return { title: 'Ask me anything', emoji: '🤖', prompt: 'Answer questions about this app in a fun, friendly way.', placeholder: 'Type a question…', button: 'Ask' }; const d = (typeof W.defaults === 'function' ? W.defaults(t) : W.defaults[t]) || (G.defaults && G.defaults(t)) || (t === 'weather' || t === 'chart' ? { place: 'Seattle' } : {}); return clone(d || {}); };
   const BIG = new Set(Object.keys(G.info).filter(k => !G.info[k].mini));
   function widgetGroups() {
     const mine = new Set(W.mystuff || []);
     const fun = Object.keys(W.info).filter(k => !mine.has(k)), stuff = Object.keys(W.info).filter(k => mine.has(k));
     const seen = new Set([...fun, ...stuff]), live = ['weather', 'chart', ...Object.keys(G.info).filter(k => G.info[k].mini && !seen.has(k))]; live.forEach(k => seen.add(k));
-    return [['Numbers and fun', fun], ['My day', stuff], ['Live from the world', live], ['Games', Object.keys(G.info).filter(k => !seen.has(k))]].filter(g => g[1].length);
+    return [['AI', ['askai']], ['Numbers and fun', fun], ['My day', stuff], ['Live from the world', live], ['Games', Object.keys(G.info).filter(k => !seen.has(k))]].filter(g => g[1].length);
   }
   const WFIELDS = { weather: [['title', 'Title'], ['place', 'City']], chart: [['title', 'Title'], ['place', 'City']], wxnow: [['place', 'City']], air: [['place', 'City']], daylight: [['place', 'City']], countdown: [['label', 'What it counts to'], ['emoji', 'Emoji', 'emoji'], ['date', 'Date']] };
-  const wFields = t => (W.info[t] && W.info[t].fields) || WFIELDS[t] || [];
+  const wFields = t => (AINFO[t] && AINFO[t].fields) || (W.info[t] && W.info[t].fields) || WFIELDS[t] || [];
 
   // ---------- The design ----------
   let doc = null, sel = new Set(), editing = null, tool = 'select', undo = [], redo = [], zoom = 1, fitMode = true, clip = [];
@@ -217,7 +234,7 @@
       const bb = bounds(els), box = document.createElement('div'); box.className = 'selBox multi';
       Object.assign(box.style, { left: bb.x + 'px', top: bb.y + 'px', width: bb.w + 'px', height: bb.h + 'px' });
       L.append(box);
-      for (const e of els) { const o = document.createElement('div'); o.className = 'selBox ghost'; Object.assign(o.style, { left: e.x + 'px', top: e.y + 'px', width: e.w + 'px', height: e.h + 'px', transform: `rotate(${e.rot || 0}deg)` }); L.append(o); }
+      for (const e of els) { const o = document.createElement('div'); o.className = 'selBox selG'; Object.assign(o.style, { left: e.x + 'px', top: e.y + 'px', width: e.w + 'px', height: e.h + 'px', transform: `rotate(${e.rot || 0}deg)` }); L.append(o); }
     }
   }
   const bounds = els => { const x = Math.min(...els.map(e => e.x)), y = Math.min(...els.map(e => e.y)); return { x, y, w: Math.max(...els.map(e => e.x + e.w)) - x, h: Math.max(...els.map(e => e.y + e.h)) - y }; };
@@ -584,7 +601,7 @@
     P.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { closePop(); addWidget(b.dataset.w); });
   }
   function addWidget(t) {
-    const cols = (W.sizes && W.sizes[t]) || (G.info[t] && G.info[t].mini ? 2 : BIG.has(t) ? 4 : 2), u = Math.max(.75, k() * 1.1);
+    const cols = t === 'askai' ? 4 : (W.sizes && W.sizes[t]) || (G.info[t] && G.info[t].mini ? 2 : BIG.has(t) ? 4 : 2), u = Math.max(.75, k() * 1.1);
     const w = Math.round((cols >= 4 ? 360 : cols >= 2 ? 200 : 120) * u), h = Math.round((BIG.has(t) ? 420 : cols >= 4 ? 240 : 190) * u);
     const d = Object.assign(wDefaults(t), { id: uid(), type: t });
     add(mk('widget', { wt: t, w, h, d, look: pageDark(page()) ? 'pulse' : 'bright' }));
@@ -939,5 +956,11 @@
 
   const m = /d=([\w]+)/.exec(location.hash), saved = m && allDocs()[m[1]];
   if (saved) { doc = saved; open(); } else showHome();
-  window.FD = { get doc() { return doc; }, open: d => { doc = d; open(); }, select: ids => { sel = new Set(ids); drawBoard(); drawFmt(); } };
+  window.FD = {
+    get doc() { return doc; }, get sel() { return [...sel]; }, get editing() { return editing; }, get open() { return !$('ed').hidden; },
+    openDoc: d => { doc = d; open(); }, newDesign: (sz, dark) => { STARTS.find(x => x.id === (dark === false ? 'light' : 'blank')).make(sz); open(); }, select: ids => { sel = new Set(ids); drawBoard(); drawFmt(); },
+    page, byId, mk, check, uid, clone, newPage, goPage, find, toast: toastF, wDefaults, WTYPES, SIZES, FONTS, BIG, stopEdit: () => editing && stopEdit(),
+    redraw() { drawBoard(); applyZoom(); drawPages(); drawIns(); drawFmt(); $('fName').value = doc.name; persist(); },
+    changed: () => changed(), persist: () => persist(), shrink, undo: doUndo
+  };
 })();

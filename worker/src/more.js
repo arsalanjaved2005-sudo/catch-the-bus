@@ -56,7 +56,7 @@ export async function getFeed(raw) {
 export async function getTopic(q) {
   q = String(q || '').replace(/[^\p{L}\p{N} '&.+-]/gu, ' ').trim().slice(0, 80);
   if (!q) return bad('bad_topic');
-  const e = encodeURIComponent(q);
+  const e = encodeURIComponent(q); let best = [];
   for (const url of [`https://www.bing.com/news/search?q=${e}&format=rss`, `https://news.google.com/rss/search?q=${e}&hl=en-US&gl=US&ceid=US:en`]) {
     try {
       const r = await get(url, 900); if (!r.ok) continue;
@@ -64,11 +64,12 @@ export async function getTopic(q) {
         // Bing wraps each link in its own click counter: keep the real article link
         try { const u = new URL(it.link); const real = u.hostname.endsWith('bing.com') && u.searchParams.get('url'); if (real && /^https?:/.test(real)) it.link = real; } catch {}
         return it;
-      });
-      if (items.length) return ok({ name: q, items });
+      }).filter(it => /^https?:/.test(it.link || '')); // a story with no real web link can't be opened
+      if (items.length >= 3) return ok({ name: q, items });
+      if (items.length > best.length) best = items; // too few: try the next source, keep the best
     } catch {}
   }
-  return bad('no_feed', 404);
+  return best.length ? ok({ name: q, items: best }) : bad('no_feed', 404);
 }
 
 // ---------- Sports scores (ESPN's public scoreboard; it has no official promise to stay the same) ----------
