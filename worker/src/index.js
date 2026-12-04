@@ -4,12 +4,13 @@
 //   POST /design { device, message, design, history } -> { reply, ops, left }   (Free design; shares the build limits)
 //   POST /ask    { device, prompt, input, appName }  -> { answer, left }
 //   POST /feed   { device, kind: news|canvas|cal|rss|sports|prices|daily, ... } -> { items }   (passed through, never saved)
+//   POST /store  { device, app, answers, found } -> { verdict, summary, issues, ops, listing, left }   (App Store check; shares the build limits)
 //   POST /today  { device, due, news, weather, hour } -> { summary, left }
 //   GET  /       -> { ok, model }
 //   GET  /room/CODE  (WebSocket) -> build the same app together, see room.js
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
-import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM, DESIGN_SYSTEM } from './prompt.js';
+import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM, DESIGN_SYSTEM, STORE_SYSTEM } from './prompt.js';
 import { getNews, getCanvas } from './feeds.js';
 import { Room } from './room.js';
 import { getFeed, getTopic, getSports, getPrices, getDaily } from './more.js';
@@ -50,6 +51,19 @@ const BUILD_SCHEMA = {
     question: str,
     choices: { type: 'array', items: str },
     ops: { type: 'array', items: { anyOf: OP_SHAPES } }
+  }
+};
+
+// The App Store check: a verdict, the problems in plain words, the fixes, and the store listing.
+const STORE_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['verdict', 'summary', 'issues', 'ops', 'listing'],
+  properties: {
+    verdict: { type: 'string', enum: ['ready', 'changes', 'blocked'] },
+    summary: str,
+    issues: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['rule', 'title', 'why', 'who', 'fix'], properties: { rule: str, title: str, why: str, who: { type: 'string', enum: ['ai', 'you'] }, fix: str } } },
+    ops: { type: 'array', items: { anyOf: OP_SHAPES } },
+    listing: { type: 'object', additionalProperties: false, required: ['name', 'subtitle', 'description', 'keywords', 'category', 'age'], properties: { name: str, subtitle: str, description: str, keywords: str, category: str, age: str } }
   }
 };
 
@@ -214,6 +228,32 @@ async function ask(body, env, client) {
   return { status: 200, data: { answer: clip(textOf(res).trim(), 800) || 'Hmm, I am not sure. Try asking another way!' } };
 }
 
+async function store(body, env, client) {
+  const app = JSON.stringify(body.app ?? {}).slice(0, 24000);
+  const a = body.answers && typeof body.answers === 'object' ? body.answers : {};
+  const found = (Array.isArray(body.found) ? body.found : []).slice(0, 12).map(f => `- ${clip(f, 200)}`).join('\n');
+  const user = `About the student and the app:\n- Who it is for: ${clip(a.who, 40) || 'not said'}\n- Apple Developer account: ${clip(a.account, 40) || 'not said'}\n- Made it all themselves: ${clip(a.own, 60) || 'not said'}\n- Contact email for the About box: ${a.email ? 'given' : 'none'}\n\nAlready found by the builder (it fixes these itself):\n${found || '(nothing)'}\n\nThe app right now:\n${app}`;
+  const res = await client.messages.create({
+    model: env.STORE_MODEL || env.MODEL || 'claude-haiku-5-5',
+    max_tokens: 8000,
+    cache_control: { type: 'ephemeral' },
+    system: BUILD_SYSTEM + '\n\n----------\n\n' + STORE_SYSTEM,
+    output_config: { effort: env.STORE_EFFORT || 'medium', format: { type: 'json_schema', schema: STORE_SCHEMA } },
+    messages: [{ role: 'user', content: user }]
+  });
+  if (res.stop_reason === 'refusal') return { status: 200, data: { verdict: 'blocked', summary: "I can't check this app. Apple would not take it either. Try making something kind and fun!", issues: [], ops: [], listing: null } };
+  let out;
+  try { out = JSON.parse(textOf(res)); } catch { return { status: 502, data: { error: 'bad_output' } }; }
+  const L = out.listing || {};
+  return { status: 200, data: {
+    verdict: ['ready', 'changes', 'blocked'].includes(out.verdict) ? out.verdict : 'changes',
+    summary: clip(out.summary, 400),
+    issues: (out.issues || []).slice(0, 8).map(i => ({ rule: clip(i.rule, 12), title: clip(i.title, 120), why: clip(i.why, 300), who: i.who === 'you' ? 'you' : 'ai', fix: clip(i.fix, 300) })),
+    ops: (out.ops || []).slice(0, 40),
+    listing: { name: clip(L.name, 30), subtitle: clip(L.subtitle, 30), description: clip(L.description, 3000), keywords: clip(L.keywords, 100), category: clip(L.category, 30), age: clip(L.age, 4) }
+  } };
+}
+
 // A short morning summary of a student's day: what's due, the weather, the news.
 async function today(body, env, client) {
   const list = (a, n) => (Array.isArray(a) ? a : []).slice(0, n);
@@ -258,7 +298,7 @@ export default {
       if (!lim.ok) return json({ error: 'limit', pics: [] }, 429, h);
       try { return json(await pics(url, env), 200, { ...h, 'Cache-Control': 'public, max-age=3600' }); } catch { return json({ pics: [], error: 'offline' }, 502, h); }
     }
-    if (req.method !== 'POST' || !['/build', '/design', '/ask', '/feed', '/today'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
+    if (req.method !== 'POST' || !['/build', '/design', '/ask', '/feed', '/today', '/store'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
     if (Number(req.headers.get('Content-Length') || 0) > 260000) return json({ error: 'too_big' }, 413, h);
 
     let body;
@@ -280,12 +320,12 @@ export default {
     }
 
     if (!env.ANTHROPIC_API_KEY) return json({ error: 'not_set_up' }, 503, h);
-    const lim = await limit(env, req, body.device, kind === 'design' ? 'build' : kind); // Free design shares the 40 building turns a day
+    const lim = await limit(env, req, body.device, kind === 'design' || kind === 'store' ? 'build' : kind); // Free design and the App Store check share the 40 building turns a day
     if (!lim.ok) return json({ error: 'limit', left: 0 }, 429, h);
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 45000 });
     try {
-      const r = kind === 'ask' ? await ask(body, env, client) : kind === 'design' ? await design(body, env, client) : kind === 'today' ? await today(body, env, client) : await build(body, env, client);
+      const r = kind === 'ask' ? await ask(body, env, client) : kind === 'design' ? await design(body, env, client) : kind === 'today' ? await today(body, env, client) : kind === 'store' ? await store(body, env, client) : await build(body, env, client);
       return json({ ...r.data, left: lim.left }, r.status, h);
     } catch (e) {
       if (e instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 503, h);
