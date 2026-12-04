@@ -8,7 +8,9 @@
   const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/.test(ua);
   const inAppBrowser = /Instagram|FBAN|FBAV|Snapchat|TikTok|Line\/|musical_ly|GSA\//.test(ua);
-  const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  const storeApp = /AppBuilderStore\//.test(ua); // inside the App Store version of an app (see appstore.js)
+  if (storeApp) document.documentElement.classList.add('storeApp');
+  const standalone = () => storeApp || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
   const keep = {};           // what the page looked like before, to put back
   let on = false, code = '', installEvt = null, blobUrl = null, hintT = null;
 

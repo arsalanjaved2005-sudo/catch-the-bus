@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1014">
+<meta name="robots" content="noindex">
+<title>Privacy Policy</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#0e1014;color:#e8ebf2;font:16px/1.6 Inter,system-ui,-apple-system,sans-serif}
+main{max-width:680px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 32px) 20px 48px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}
+h2{font-size:18px;margin:28px 0 6px}
+p,li{color:#c5cad6}
+.dim{color:#8a91a3;font-size:14px}
+a{color:#8ea2ff}
+.box{background:#15181e;border:1px solid #262a33;border-radius:16px;padding:14px 16px;margin-top:18px}
+</style>
+</head>
+<body>
+<main id="m"></main>
+<script>
+// A privacy policy for an app made with App Builder. The app's details come from the link:
+// n = app name, e = contact email, f = what the app uses (ai, loc, cal, net, note), d = date, k = 1 if made for kids.
+(() => {
+  const q = new URLSearchParams(location.search), esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const name = esc((q.get('n') || 'This app').slice(0, 40)), mail = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(q.get('e') || '') ? q.get('e') : '';
+  const f = new Set((q.get('f') || '').split(',')), date = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : '', kids = q.get('k') === '1';
+  document.title = `Privacy Policy · ${q.get('n') || 'App'}`;
+  let h = `<h1>Privacy Policy for ${name}</h1><p class="dim">${date ? `Last updated ${date}. ` : ''}${name} was made with App Builder.</p>`;
+  h += `<h2>The short version</h2><p>${name} has no accounts, no ads and no tracking. It doesn't ask for your name, and it doesn't sell or share your information.</p>`;
+  h += `<h2>What stays on your device</h2><p>Things you type, tick, track or pick in ${name} (like lists, scores and settings) are saved only on your own device. Deleting the app deletes them.</p>`;
+  if (f.has('ai')) h += `<h2>AI answers</h2><p>When you use an AI box, the words you type are sent to the app's AI helper (a small server run on Cloudflare, which uses Anthropic's Claude AI) only to write an answer. The app doesn't keep what you typed. Anthropic may keep requests for a short time for safety, under its own privacy policy. Please don't type private details like your full name, address or phone number. AI answers can be wrong.</p>`;
+  if (f.has('loc')) h += `<h2>Your location</h2><p>If you allow it, your location is used on your device to show buses and places near you. It isn't saved, and you can turn it off any time in Settings.</p>`;
+  if (f.has('cal')) h += `<h2>School calendar</h2><p>If you link a school calendar, the link is saved only on your device. The app's helper fetches the calendar to show what's due and doesn't keep it.</p>`;
+  if (f.has('net')) h += `<h2>Live information</h2><p>Live info (like buses, weather, scores or news) comes from public services, sometimes through the app's helper server. Like any website, those services can see your device's internet address. They don't get your name.</p>`;
+  if (f.has('ai') || f.has('net') || f.has('cal')) h += `<p>To keep things fair, the helper server counts how many times each device uses it per day, using a random code made by the app and the internet address. These counts are deleted after a day.</p>`;
+  if (f.has('note')) h += `<h2>Reminders</h2><p>If you turn on reminders, they are set up on your device. Nothing is sent anywhere.</p>`;
+  h += `<h2>Children</h2><p>${kids ? `${name} is made for kids. ` : ''}${name} doesn't knowingly collect personal information from anyone, including children under 13.</p>`;
+  h += `<h2>Your choices</h2><p>You can delete everything the app saved by deleting the app, or by clearing its data in your device settings. Because the app doesn't keep your information on a server, there is nothing else to delete.</p>`;
+  h += `<h2>Contact and reporting a problem</h2>` + (mail ? `<p>Questions, or something in the app that shouldn't be there (like a bad AI answer)? Email <a href="mailto:${esc(mail)}?subject=${encodeURIComponent('About ' + (q.get('n') || 'the app'))}">${esc(mail)}</a>. We'll reply as soon as we can.</p>` : `<p>Questions? Contact the app's maker through its App Store page.</p>`);
+  h += `<div class="box"><p class="dim" style="margin:0">If this policy changes, the new version will be posted here with a new date.</p></div>`;
+  document.getElementById('m').innerHTML = h;
+})();
+</script>
+</body>
+</html>
