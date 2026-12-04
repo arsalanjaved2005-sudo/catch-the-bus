@@ -277,3 +277,4 @@ body.fd button{min-height:0}
 .askOut{flex:1;overflow:auto;font-size:14px;line-height:1.45;color:var(--sInk,#fff)}
 .askOut.wait{opacity:.6}
 @media (max-width:760px){#fPresent span{display:none}#fPresent{padding:0 10px}}
+a.fhCard{text-decoration:none}

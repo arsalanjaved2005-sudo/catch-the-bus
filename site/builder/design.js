@@ -395,3 +395,22 @@ const Design = (() => {
   $('bFree').onclick = e => { e.stopPropagation(); const k = TOOLS.indexOf(GROUP); trayOpen === k ? closeTray() : openTray(k); };
   return { paint, select, bar, add: ADD };
 })();
+
+// ---------- Both ways: templates and apps go into Free design too ----------
+(() => {
+  // Free design shows the same templates: it reads this list
+  try { localStorage.setItem('sb-tpl-list', JSON.stringify(TPLS.map(t => ({ id: t.id, e: t.e, name: t.name, desc: t.desc, cat: t.cat })))); } catch {}
+  const toFree = () => { save(true); location.href = 'free/#import=' + state.id; };
+  // "Move everything freely": open this app in Free design, where every box can go anywhere
+  const g = TOOLS.find(x => x.design);
+  g.items.push({ e: '🪄', l: 'Move everything freely', d: 'Open this app in Free design: every box goes anywhere', run: () => { toast('Opening in Free design… your app here stays as it is.'); setTimeout(toFree, 500); } });
+  renderTools();
+  // a template picked in Free design: build it here, then take it there
+  const m = /^#tofree=([\w-]+)/.exec(location.hash);
+  if (m) {
+    history.replaceState(null, '', location.pathname);
+    const t = tplById(m[1]);
+    if (!t) { W.step = -2; wiz(); return; } // "Pick a template": show the template list
+    fromTemplate(t); setTimeout(toFree, 400);
+  }
+})();

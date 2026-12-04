@@ -889,7 +889,8 @@
     newDoc('phone', app.name || 'My app'); doc.pages = []; const map = {};
     const pal = { pulse: '#0b0d12', bright: '#fff7e8', glass: '#cfe8ff', goofy: '#fff4d6' }, bgc = pal[app.theme] || '#f6f7fb', dark = lum(bgc) < .5, ink = dark ? '#f1f3f8' : '#17213a';
     const look = ['pulse', 'bright', 'glass'].includes(app.theme) ? app.theme : 'serious';
-    for (const s of app.screens || []) { const p = newPage(s.title, { type: 'color', c: bgc }); map[s.id] = p.id; doc.pages.push(p); }
+    const bgOf = b => !b ? { type: 'color', c: bgc } : b.src ? { type: 'image', src: b.src, dim: b.dim || 0 } : b.g ? { type: 'grad', c1: b.g[0], c2: b.g[1], a: 160 } : { type: 'color', c: b.c || bgc };
+    for (const s of app.screens || []) { const p = newPage(s.title, bgOf(s.bgd)); map[s.id] = p.id; doc.pages.push(p); }
     (app.screens || []).forEach((s, si) => {
       const p = doc.pages[si], col = 4, cw = (390 - 24 - 30) / col, gap = 10, y0 = 84; let r = 0, c = 0; const used = [], rowH = [], items = [];
       p.els.push(T({ x: 16, y: 26, w: 358, h: 44, html: esc(s.title), font: look === 'bright' ? 'Fredoka' : 'Inter Tight', size: 28, bold: true, color: ink }));
@@ -913,6 +914,23 @@
       }
       const top = i => { let y = y0; for (let j = 0; j < i; j++) y += (rowH[j] || 0) + gap; return y; };
       for (const it of items) { Object.assign(it.e, { x: Math.round(12 + it.c * (cw + gap)), y: Math.round(top(it.r)), w: Math.round(it.Wd), h: Math.round(top(it.r + it.h) - top(it.r) - gap) }); p.els.push(it.e); }
+      // things the student designed on top of the template (builder design.js: screen.free)
+      const k = (390 - 24) / 360;
+      const conv = d => {
+        const P = d.p || { x: 0, y: 0, w: 100, h: 40 }, pos = { x: Math.round(12 + P.x * k), y: Math.round(y0 + P.y * k), w: Math.round(P.w * k), h: Math.round(P.h * k), rot: d.rot || 0, op: d.op ?? 1 };
+        const fill = d.fill && d.fill !== 'none' ? (typeof d.fill === 'string' ? d.fill : { g: d.fill.g, a: d.fill.a ?? 135 }) : 'none';
+        const words = { html: esc(d.text || '').replace(/\n/g, '<br>'), font: d.font || 'Inter', size: Math.round((d.size || 20) * k), color: d.color || ink, bold: d.b || undefined, italic: d.i || undefined, align: d.align || 'left', shadow: d.shadow || '' };
+        if (d.k === 'text') return mk('text', Object.assign(pos, words, { fill, rad: d.rad || 0, stroke: d.line && d.line !== 'none' ? d.line : 'none', sw: d.line && d.line !== 'none' ? 2 : 0 }));
+        if (d.k === 'shape' && d.shape === 'line') return mk('shape', Object.assign(pos, { shape: 'line', stroke: typeof d.fill === 'string' && d.fill !== 'none' ? d.fill : ink, sw: d.sw || 3, dash: d.dash ? 'dash' : undefined }));
+        if (d.k === 'shape') return mk('shape', Object.assign(pos, words, { shape: d.shape || 'round', fill, rad: d.rad ?? 18, valign: 'middle', align: d.align || 'center', stroke: d.line && d.line !== 'none' ? d.line : 'none', sw: d.line && d.line !== 'none' ? 2 : 0 }));
+        if (d.k === 'pic' && d.src) return mk('image', Object.assign(pos, { src: d.src, fit: d.fit || 'cover', rad: d.rad || 0, filter: d.filter || '', shadow: d.shadow || '' }));
+        if (d.k === 'emoji') return mk('text', Object.assign(pos, { html: esc(d.emoji || '⭐'), size: Math.round(pos.h * .8), align: 'center', valign: 'middle', lh: 1 }));
+        return null;
+      };
+      const extra = (s.free || []).map(d => [d, conv(d)]).filter(([, e]) => e);
+      p.els.unshift(...extra.filter(([d]) => d.z === 'back').map(([, e]) => e));
+      p.els.push(...extra.filter(([d]) => d.z !== 'back').map(([, e]) => e));
+      for (const [d, e] of extra) if (d.tap && d.tap.do === 'page' && map[d.tap.to]) e.link = { do: 'page', to: map[d.tap.to] }; else if (d.tap && d.tap.do === 'link') e.link = { do: 'url', url: d.tap.url };
       const bottom = Math.max(...p.els.map(e => e.y + e.h)) + 24; if (bottom > doc.size.h) doc.size.h = Math.ceil(bottom / 10) * 10;
     });
     if (!doc.pages.length) doc.pages.push(newPage('Home'));
@@ -939,6 +957,10 @@
     $('fhOldWrap').hidden = !olds.length;
     $('fhOld').innerHTML = olds.map(a => `<button class="fhCard" data-old="${a.id}"><b>${esc((a.screens && a.screens[0] && (a.screens[0].sections || []).find(x => x.emoji) || {}).emoji || '📱')}</b><span>${esc(a.name || 'My app')}</span><small>${(a.screens || []).length} page${(a.screens || []).length === 1 ? '' : 's'} · make it free-form</small></button>`).join('');
     $('fhOld').querySelectorAll('[data-old]').forEach(b => b.onclick = () => { importOld(old[b.dataset.old]); open(); toastF('Your app is in! Everything can move anywhere now.'); });
+    // the App Builder's templates: built there, then brought in here with everything free to move
+    let tpls = []; try { tpls = JSON.parse(localStorage.getItem('sb-tpl-list')) || []; } catch {}
+    $('fhTpl').innerHTML = tpls.length ? tpls.map(t => `<a class="fhCard" href="../#tofree=${encodeURIComponent(t.id)}"><b>${esc(t.e || '📱')}</b><span>${esc(t.name)}</span><small>${esc(t.desc || '')}</small></a>`).join('')
+      : '<a class="fhCard" href="../#tofree=pick"><b>🧩</b><span>Pick a template</span><small>Opens the App Builder’s templates</small></a>';
   }
   function open() {
     $('home').hidden = true; $('ed').hidden = false; sel = new Set(); editing = null; undo = []; redo = []; fitMode = true; tool = 'select'; drawBoard.pid = null;
@@ -958,8 +980,11 @@
   document.addEventListener('pointerdown', ev => { if (!$('pop').hidden && !ev.target.closest('#pop') && !ev.target.closest('.fBtn.open')) closePop(); }, true);
   addEventListener('beforeunload', () => { if (doc && !$('ed').hidden) persist(true); });
 
-  const m = /d=([\w]+)/.exec(location.hash), saved = m && allDocs()[m[1]];
-  if (saved) { doc = saved; open(); } else showHome();
+  const imp = /import=([\w]+)/.exec(location.hash); let oldApp = null;
+  if (imp) { try { oldApp = (JSON.parse(localStorage.getItem(OLDKEY)) || {})[imp[1]]; } catch {} }
+  const m = /(?:^#|&)d=([\w]+)/.exec(location.hash), saved = m && allDocs()[m[1]];
+  if (oldApp) { importOld(oldApp); open(); toastF('Your app is in! Everything can move anywhere now.'); }
+  else if (saved) { doc = saved; open(); } else showHome();
   window.FD = {
     get doc() { return doc; }, get sel() { return [...sel]; }, get editing() { return editing; }, get open() { return !$('ed').hidden; },
     openDoc: d => { doc = d; open(); }, newDesign: (sz, dark) => { STARTS.find(x => x.id === (dark === false ? 'light' : 'blank')).make(sz); open(); }, select: ids => { sel = new Set(ids); drawBoard(); drawFmt(); },
