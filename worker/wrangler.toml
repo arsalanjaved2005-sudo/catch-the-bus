@@ -11,6 +11,7 @@ BUILD_PER_DEVICE = "40"   # AI building turns per phone or laptop per day
 ASK_PER_DEVICE = "30"     # Ask-AI box answers per phone or laptop per day
 TODAY_PER_DEVICE = "8"    # "Today" summaries per phone per day (the app keeps one per day)
 FEED_PER_DEVICE = "600"   # news and Canvas calendar look-ups per phone per day (no AI, no cost)
+ROOM_PER_DEVICE = "200"   # times a phone can join a build-together room per day
 PER_NETWORK = "1500"      # per internet connection (a whole school can share one)
 TOTAL_PER_DAY = "3000"    # everything together, protects the bill
 
@@ -21,3 +22,11 @@ class_name = "Limits"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Limits"]
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Room"]

@@ -6,10 +6,12 @@
 //   POST /feed   { device, kind: news|canvas|cal|rss|sports|prices|daily, ... } -> { items }   (passed through, never saved)
 //   POST /today  { device, due, news, weather, hour } -> { summary, left }
 //   GET  /       -> { ok, model }
+//   GET  /room/CODE  (WebSocket) -> build the same app together, see room.js
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM, DESIGN_SYSTEM } from './prompt.js';
 import { getNews, getCanvas } from './feeds.js';
+import { Room } from './room.js';
 import { getFeed, getTopic, getSports, getPrices, getDaily } from './more.js';
 
 const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'wxnow', 'daylight', 'goals', 'countdown', 'flags', 'due', 'news', 'today', 'cal', 'feed', 'sports', 'stocks', 'daily', 'busstop', 'todo', 'chores', 'water', 'sleep', 'habits', 'study', 'money',
@@ -109,11 +111,12 @@ const json = (data, status, headers) => new Response(JSON.stringify(data), { sta
 async function limit(env, req, device, kind) {
   const ip = req.headers.get('CF-Connecting-IP') || 'ip?';
   const dev = clip(device, 40).replace(/[^\w-]/g, '') || 'anon';
-  const perDevice = kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : kind === 'today' ? num(env.TODAY_PER_DEVICE, 8) : kind === 'feed' ? num(env.FEED_PER_DEVICE, 300) : kind === 'pics' ? num(env.PICS_PER_DEVICE, 150) : num(env.BUILD_PER_DEVICE, 40);
+  const perDevice = kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : kind === 'today' ? num(env.TODAY_PER_DEVICE, 8) : kind === 'feed' ? num(env.FEED_PER_DEVICE, 300) : kind === 'pics' ? num(env.PICS_PER_DEVICE, 150) : kind === 'room' ? num(env.ROOM_PER_DEVICE, 200) : num(env.BUILD_PER_DEVICE, 40);
   const perIp = num(env.PER_NETWORK, 1500); // a whole school can share one network
   const total = kind === 'feed' ? num(env.FEED_TOTAL_PER_DAY, 15000) : num(env.TOTAL_PER_DAY, 3000); // protects the bill (feeds cost no AI)
   const stub = env.LIMITS.get(env.LIMITS.idFromName('all'));
   if (kind === 'pics') return stub.take([`pics|d|${dev}`, `pics|ip|${ip}`, 'pics|total'], [perDevice, perIp * 4, total * 10]); // picture searches cost nothing, so they get their own counts
+  if (kind === 'room') return stub.take([`room|d|${dev}`, `room|ip|${ip}`, 'room|total'], [perDevice, perIp * 10, 50000]); // joining costs no AI, so it gets its own counts
   const pool = kind === 'feed' ? 'feed|' : '';
   return stub.take([`${kind}|d|${dev}`, `${pool}ip|${ip}`, `${pool}total`], [perDevice, kind === 'feed' ? perIp * 10 : perIp, total]);
 }
@@ -232,11 +235,23 @@ async function today(body, env, client) {
   return { status: 200, data: { summary: clip(textOf(res).trim(), 600) } };
 }
 
+export { Room };
+
 export default {
   async fetch(req, env) {
     const h = cors(req, env);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
+    const room = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname);
+    if (room) {
+      if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'websocket_only' }, 426, h);
+      const origin = req.headers.get('Origin') || '';
+      const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+      if (!allowed.includes(origin) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return json({ error: 'not_allowed' }, 403, h);
+      const lim = await limit(env, req, url.searchParams.get('me'), 'room');
+      if (!lim.ok) return json({ error: 'limit' }, 429, h);
+      return env.ROOMS.get(env.ROOMS.idFromName(room[1])).fetch(req);
+    }
     if (req.method === 'GET' && url.pathname === '/') return json({ ok: !!env.ANTHROPIC_API_KEY, model: env.MODEL || 'claude-haiku-5-5' }, 200, h);
     if (req.method === 'GET' && url.pathname === '/pics') {
       const lim = await limit(env, req, url.searchParams.get('device'), 'pics');
