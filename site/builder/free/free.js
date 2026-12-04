@@ -843,7 +843,11 @@
     const to = l.do === 'next' ? doc.pages[(i + 1) % doc.pages.length].id : l.to;
     if (to && doc.pages.some(p => p.id === to)) { playHist.push(playCur); showPlay(to, 1); }
   }
-  function playKey(ev) { const i = doc.pages.findIndex(p => p.id === playCur); if (ev.key === 'Escape') exitPlay(); if (ev.key === 'ArrowRight' && i < doc.pages.length - 1) showPlay(doc.pages[i + 1].id, 1); if (ev.key === 'ArrowLeft' && i > 0) showPlay(doc.pages[i - 1].id, -1); }
+  function playKey(ev) { const i = doc.pages.findIndex(p => p.id === playCur), k = ev.key, fwd = ['ArrowRight', 'PageDown', ' '].includes(k), back = ['ArrowLeft', 'PageUp'].includes(k); if (k === 'Escape') exitPlay(); if ((fwd || back) && ev.preventDefault) ev.preventDefault(); if (fwd && i < doc.pages.length - 1) showPlay(doc.pages[i + 1].id, 1); if (back && i > 0) showPlay(doc.pages[i - 1].id, -1); }
+  // Present: the same as Try my app, but full screen from the first page, like a slideshow
+  function present() { play(); showPlay(doc.pages[0].id); const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !$('play').hidden && presentOn) exitPlay(); presentOn = !!document.fullscreenElement; });
+  let presentOn = false;
   function exitPlay() { for (const l of playLive) try { l.destroy && l.destroy(); } catch {} playLive = []; $('play').hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
   $('playExit').onclick = exitPlay;
   (() => { let sx = null; $('playStage').addEventListener('touchstart', ev => { sx = ev.touches[0].clientX; }, { passive: true }); $('playStage').addEventListener('touchend', ev => { if (sx == null) return; const dx = ev.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) playKey({ key: dx < 0 ? 'ArrowRight' : 'ArrowLeft' }); }); })();
@@ -945,7 +949,7 @@
 
   // ---------- Wiring ----------
   $('fHome').onclick = showHome;
-  $('fUndo').onclick = doUndo; $('fRedo').onclick = doRedo; $('fPlay').onclick = play;
+  $('fUndo').onclick = doUndo; $('fRedo').onclick = doRedo; $('fPlay').onclick = play; $('fPresent').onclick = present;
   $('fName').oninput = () => { doc.name = $('fName').value || 'My app'; persist(); };
   $('fName').onkeydown = ev => ev.stopPropagation();
   $('fZoom').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const z = b.dataset.z; if (z === 'fit') fitMode = true; else { fitMode = false; zoom = clamp(zoom * (z === '+' ? 1.2 : 1 / 1.2), .1, 4); } applyZoom(); };

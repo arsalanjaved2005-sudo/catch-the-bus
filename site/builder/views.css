@@ -1,0 +1,80 @@
+/* ---------- Computer view, phone view, and Present ---------- */
+
+/* the Phone | Computer switch */
+.vSeg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.vSeg button{min-height:32px;padding:0 12px;border-radius:99px;font:600 13px Inter,sans-serif;color:#aab2c3;background:none;border:0;gap:6px;white-space:nowrap}
+.vSeg button[aria-pressed=true]{background:#e8ebf2;color:#0b0d12}
+.vSeg button:not([aria-pressed=true]):hover{color:#fff}
+.vSeg .e{font-size:15px}
+.presentBtn{white-space:nowrap}
+@media(max-width:1250px){.top .vSeg .t{display:none}.top .vSeg button{padding:0 10px}}
+@media(max-width:900px){.top .vSeg,.top .presentBtn{display:none!important}}
+
+/* computer view: a wide screen, boxes in 8 columns, page tabs along the top */
+.desk.phone,.desk .phone{border-radius:16px;border-width:8px}
+.desk.phone::before,.desk .phone::before{display:none}
+.desk.phone>.screen,.desk .phone>.screen{border-radius:9px}
+.stage .phone.desk{width:100%;max-width:1400px}
+.desk .screen .appHead{--padTop:0px;min-height:64px;padding-left:max(20px,calc((100% - 1280px) / 2 + 20px));padding-right:max(20px,calc((100% - 1280px) / 2 + 20px))}
+.desk .screen .appHead h1{font-size:26px}
+.desk .screen .tabBar{--padBot:0px}
+.desk .screen{display:flex;flex-direction:column}
+.desk .screen>.appHead{order:1}
+.desk .screen>.tabBar{order:2;justify-content:flex-start;gap:4px;padding:6px max(16px,calc((100% - 1280px) / 2 + 16px));border-top:0;border-bottom:1px solid var(--cLine)}
+.desk .screen>.appBody{order:3}
+.desk .screen .tab{flex:none;flex-direction:row;gap:8px;min-height:38px;padding:0 14px;font-size:14px;border-radius:99px}
+.desk .screen .tab svg{width:18px;height:18px}
+.desk .screen .tab[aria-current=true]{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.desk .screen .appBody{padding:20px 20px 28px}
+.desk .screen .appGrid{grid-template-columns:repeat(8,minmax(0,1fr));gap:14px;max-width:1280px;margin:0 auto}
+.desk .screen .pgDots{bottom:14px!important}
+
+/* Try my app, in computer view: the app fills the whole window, like a website */
+.preview.desk{padding:0;display:block}
+.preview.desk .phone{width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
+.preview.desk .phone>.screen{border-radius:0}
+.preview.desk .pExit{top:auto;bottom:18px;left:18px;background:rgba(20,22,28,.82);color:#fff;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 20px rgba(0,0,0,.3)}
+html.appMode .preview.desk .appHead{padding-right:max(72px,calc((100% - 1280px) / 2 + 20px))}
+
+/* the small bar in Try my app: switch view, or present */
+.pvBar{position:fixed;z-index:3100;right:18px;bottom:18px;display:flex;align-items:center;gap:8px;padding:6px;border-radius:99px;background:rgba(20,22,28,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 28px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1)}
+.pvBar .vSeg{border:0;background:rgba(255,255,255,.06)}
+.pvBar .presentBtn{min-height:38px;padding:0 16px;border-radius:99px}
+@media(max-width:899px){.pvBar{display:none}}
+html.appMode .pvBar{display:none}
+@media(min-width:900px){html.appMode .pvBar{display:flex}}
+
+/* ---------- Present: each page is one slide ---------- */
+.preview.presenting{cursor:default}
+.preview.presenting.idle,.preview.presenting.idle *{cursor:none}
+.preview.presenting .pExit,.preview.presenting .pvBar,html .preview.presenting ~ .amMenu,.preview.presenting .amMenu,.preview.presenting .amHint{display:none!important}
+.preview.presenting:not(.desk) .phone{height:min(860px,calc(100vh - 40px))}
+.prUi{position:fixed;inset:0;z-index:3200;pointer-events:none}
+.prUi[hidden]{display:none}
+.prUi>*{pointer-events:auto;transition:opacity .3s}
+.preview.idle .prUi .fade{opacity:0;pointer-events:none}
+.prNav{position:fixed;top:50%;transform:translateY(-50%);width:52px;height:52px;min-height:52px;padding:0;border-radius:50%;background:rgba(20,22,28,.7);color:#fff;border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:28px;line-height:1}
+.prNav svg{width:26px;height:26px}
+.prNav.prev{left:16px}.prNav.next{right:16px}
+.prNav:disabled{opacity:.25}
+.prBar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;border-radius:99px;background:rgba(20,22,28,.86);color:#fff;border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 28px rgba(0,0,0,.4);font:600 14px Inter,sans-serif;white-space:nowrap;max-width:calc(100vw - 24px)}
+.prCount{display:flex;gap:8px;align-items:baseline;min-width:0}
+.prCount b{font-variant-numeric:tabular-nums}
+.prCount span{color:#aab2c3;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.prBar .pb{min-height:36px;padding:0 13px;border-radius:99px;background:rgba(255,255,255,.1);color:#fff;font:600 13px Inter,sans-serif;gap:6px;border:0}
+.prBar .pb:hover{background:rgba(255,255,255,.18)}
+.prBar .pb[aria-pressed=true]{background:#e8ebf2;color:#0b0d12}
+.prBar .pb.stop{background:#e5383b}
+.prBar .vSeg{border:0;background:rgba(255,255,255,.06)}
+.prBar .vSeg .t{display:none}
+.prQr{position:fixed;right:18px;bottom:18px;width:220px;padding:14px;border-radius:20px;background:#fff;color:#0b0d12;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.45);font:600 14px/1.3 Inter,sans-serif}
+.prQr[hidden]{display:none}
+.prQr .qr svg{width:100%;height:auto;display:block}
+.prQr b{display:block;margin-top:8px;font:800 16px/1.2 "Inter Tight",Inter,sans-serif}
+.prQr small{display:block;margin-top:4px;color:#5c6780;font-weight:500}
+.prHelp{position:fixed;left:50%;top:22px;transform:translateX(-50%);padding:10px 18px;border-radius:99px;background:rgba(20,22,28,.86);color:#fff;font:600 14px Inter,sans-serif;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .4s;pointer-events:none!important;white-space:nowrap}
+.prHelp.on{opacity:1}
+@media(max-width:700px){.prCount span{display:none}.prNav{display:none}.prBar{padding-left:12px;gap:6px}.prBar .pb .t{display:none}}
+@media(prefers-reduced-motion:reduce){.prUi>*{transition:none}}
+.desk .screen .wTip{left:50%;right:auto;width:min(480px,calc(100% - 24px));margin-left:max(calc(-240px),calc(-50% + 12px));top:120px}
+.preview.presenting .wTip{display:none}
