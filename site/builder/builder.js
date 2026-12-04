@@ -706,6 +706,7 @@ $('filePick').addEventListener('change', () => {
     const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    if (typeof pickFor === 'function') return pickFor(c.toDataURL('image/jpeg', .8));
     const x = findSec(pickFor); if (!x) return;
     checkpoint(); PhotoPick.put(x, c.toDataURL('image/jpeg', .8), ''); editor.refresh(); save(true); markDid('image');
   };
