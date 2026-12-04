@@ -1154,7 +1154,7 @@ async function talk(raw, sketch) {
     say(d.reply || (changed ? 'Done!' : "Hmm, I'm not sure what to change. Try saying it another way."), 'bot', changed ? { btns: true } : null);
   } catch (e) {
     done();
-    if (e.code === 'limit') { AI.left = 0; say('Your AI helper is resting until tomorrow. I can still add things with simple words, and every toolbar tool works.', 'bot miss'); }
+    if (e.code === 'limit') { AI.left = 0; say('Your AI helper is resting until tomorrow. I can still add things with simple words, and everything in ➕ Add still works.', 'bot miss'); }
     else if (e.code === 'not_set_up') { AI.off = true; AI.status(); }
     else say("I'm using my simple helper right now, so try short words like “add a timer”.", 'bot miss');
     run(raw, false);
@@ -1530,7 +1530,7 @@ function fromTemplate(t) {
   }
   state.cur = scr.id; justAdded.clear();
   openEditor();
-  say(`Here's your ${t.name.toLowerCase().replace(/ app$/, '')} app. Change anything! Tap a box to change it, or use the tools at the top to put in more. Ask me here if you get stuck.`);
+  say(`Here's your ${t.name.toLowerCase().replace(/ app$/, '')} app. Change anything! Tap a box to change it, or tap ➕ Add to put in more. Ask me here if you get stuck.`);
 }
 function wiz() {
   const el = $('wiz'), N = 4, dots = `<div class="dots">${Array.from({ length: N }, (_, i) => `<i class="${i <= W.step ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -1618,7 +1618,7 @@ function build() {
   justAdded.clear();
   state.steps = [{ k: 'name', text: 'Name your app', done: true }]
     .concat(feats.map(f => ({ k: f.k, text: f.step, done: false })))
-    .concat([{ k: 'empty', text: 'Tap the empty box at the bottom and pick something new.', done: false }, { k: 'look', text: 'Tap 🎨 Look on the toolbar. Keep it dark, or make it bright and bubbly.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }, { k: 'share', text: 'Press Share so your class can open it.', done: false }]);
+    .concat([{ k: 'empty', text: 'Tap the empty box at the bottom and pick something new.', done: false }, { k: 'look', text: 'Tap Design, then Colours & style. Keep it dark, or make it bright and bubbly.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }, { k: 'share', text: 'Press Share so your class can open it.', done: false }]);
   openEditor('help');
   say(`Here is ${name}! ${W.emoji} I put in ${feats.map(f => f.label.toLowerCase()).join(', ')}. They already work. Try them!`);
   say(`Follow the steps above, one at a time. You can also type to me, like “make the buses bigger” or “add a timer”.`);

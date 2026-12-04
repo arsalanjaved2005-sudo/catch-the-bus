@@ -205,7 +205,7 @@ function drawPage() {
 function drawLayout() {
   Sketch.open('ai', null, 1.6, sk => {
     if (!sk.strokes.length) return toast('Draw something first!');
-    if (!AI.on) return toast('The AI helper is resting right now. Try the toolbar instead.');
+    if (!AI.on) return toast('The AI helper is resting right now. Try ➕ Add instead.');
     openPanel('aiSide', true);
     talk('Build my sketch: make the boxes I drew, in the same places and sizes, using the words I wrote in them.', Sketch.toJpeg(sk));
   });
