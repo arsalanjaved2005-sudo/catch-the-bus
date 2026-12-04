@@ -499,6 +499,7 @@ function locate(cb) {
     () => toast("Couldn't get your location. Showing Seattle instead."), { timeout: 8000, maximumAge: 60000 });
 }
 
+const FULLDESK = new Set(['hero', 'space']); // in computer view these stay full width; other boxes sit side by side
 // ---------- Screen renderer: one app screen; keeps live sections (maps, timers, games) alive between updates ----------
 class Screen {
   constructor(el, mode) { this.el = el; this.mode = mode; this.inst = new Map(); this.id = null; this.preSel = null; this.ev = {}; this.userLoc = null; this.hist = []; }
@@ -544,7 +545,7 @@ class Screen {
       if (this.body.children[k] !== i.wrap) this.body.insertBefore(i.wrap, this.body.children[k] || null);
       i.wrap.classList.toggle('sel', this.mode === 'edit' && sel === x.id);
       const w = wOf(x), h = hOf(x);
-      i.wrap.style.gridColumn = 'span ' + w; i.wrap.style.gridRow = h > 1 ? 'span ' + h : ''; i.wrap.dataset.w = w;
+      i.wrap.style.gridColumn = 'span ' + (w === 4 && FULLDESK.has(x.type) && this.el.closest('.desk') ? 8 : w); i.wrap.style.gridRow = h > 1 ? 'span ' + h : ''; i.wrap.dataset.w = w;
       if (glow.has(x.id)) { glow.delete(x.id); i.wrap.classList.remove('glow'); void i.wrap.offsetWidth; i.wrap.classList.add('glow'); }
       i.update(x); k++; Style.apply(i.wrap, x, this);
       for (const n of i.chrome || []) if (n.parentNode !== i.wrap) i.wrap.append(n); // keep the edit tools if a box redrew itself
@@ -645,7 +646,7 @@ function setSize(id, w, h) {
 function resizeDrag(e, id, wrap, scr) {
   e.preventDefault(); e.stopPropagation();
   const x = findSec(id); if (!x) return; checkpoint();
-  const body = scr.body, colW = (body.clientWidth - 24) / 4, x0 = e.clientX, y0 = e.clientY, w0 = wOf(x), h0 = hOf(x), rowH = Math.max(70, wrap.offsetHeight / h0);
+  const body = scr.body, colW = (body.clientWidth - 24) / (body.closest('.desk') ? 8 : 4), x0 = e.clientX, y0 = e.clientY, w0 = wOf(x), h0 = hOf(x), rowH = Math.max(70, wrap.offsetHeight / h0);
   const mv = ev => { const w = clamp(w0 + Math.round((ev.clientX - x0) / colW), MINW[x.type] || 1, 4), h = clamp(h0 + Math.round((ev.clientY - y0) / rowH), 1, 3); if (w !== wOf(x) || h !== hOf(x)) { x.w = w; x.ht = h; scr.refresh(); } };
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); save(); markDid('size'); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
