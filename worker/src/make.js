@@ -7,6 +7,8 @@
 import { publicUrl } from './more.js';
 
 const clip = (s, n) => String(s ?? '').slice(0, n);
+// Words that mean the box is about real, current things in the world
+export const REAL = /\b(near ?(me|by|here)|nearby|around (me|here)|close to me|local|courses?|class(es)?|camps?|clubs?|lessons?|programs?|events?|concerts?|places?|shops?|stores?|restaurants?|cafes?|parks?|museums?|libraries|library|open now|opening hours|schedules?|fixtures|tickets?|prices?|deals?|look(ing)? ?up|search|find|latest|current|upcoming|this (week|weekend|month)|today'?s)\b/i;
 const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 ? n : d; };
 
 // What the AI writes, between markers that are easy to read back (no JSON, so web-search citations can't break it).
@@ -38,7 +40,7 @@ HELPERS (already on the page as window.box):
 - box.size: {w, h} of the frame in squares, box.page: true when this is a whole page.
 
 REAL DATA
-You can search the web (web_search) and read pages (web_fetch) BEFORE writing the code, when the request needs real, current facts: places near the student, courses, events, opening hours, team schedules, prices, facts you are not sure of. Search only when it really helps (most boxes need none), at most a few searches, then write the code with the real results (names, addresses, links, dates). Put a tiny "Looked up on <date>" line on things you looked up. Never invent places, phone numbers, prices or scores: if you can't find it, say so in the box.
+You can search the web (web_search) and read pages (web_fetch) WHILE you make the box. The finished box can NOT search the web by itself, so this is the moment to look things up. When the request is about real things in the world (places, courses, classes, camps, clubs, events, shops, restaurants, opening hours, team schedules, prices, "near me", "find", "latest", "this week"), you MUST search before writing the code (1 to 3 searches), then put the real results in the box: real names, what they offer, where, dates, and https links. Never write a list of real places from memory. Put a small "Looked up on <date> · tap 🔄 Update info in the builder to look again" line on looked-up info. Boxes that need no outside facts (calculators, games, timers, quizzes you write) need no search.
 For things that change all the time (live scores, prices, weather, transit), do not paste numbers that will go stale: make the box refresh itself with box.feed or box.get from a free public source that needs no key (for weather use https://api.open-meteo.com; for sports try box.feed("sports") first, or ESPN's public site.api.espn.com scoreboard JSON). You can search to find such a source.
 The student's rough location may be given; use it for "near me". If it isn't, call box.where() in the code, or build for Seattle and say so.
 
@@ -94,6 +96,9 @@ export async function make(body, env, client) {
   else if (old && refresh) task = `Refresh the real information in this ${mode} (look it up again), keeping the design.${what ? `\nWhat it is about: ${what}` : ''}`;
   else if (old) task = `Change this ${mode}. The student says: ${change || what}`;
   else task = `Make a new ${mode === 'page' ? 'whole PAGE' : 'BOX'}. The student wants: ${what}`;
+  // Real things in the world (courses near me, events, places): make sure the AI looks them up instead of guessing.
+  const needsWeb = !error && !body.noweb && (body.search || refresh || REAL.test(`${what} ${change}`));
+  if (needsWeb) task += `\n\nThis needs real, current information: use web_search FIRST (at least one search${body.where && (body.where.lat || body.where.city) ? ', using the student\'s location below' : ''}), then build it with what you found.`;
   const user = [
     `Today is ${today}.`,
     `The app: "${clip(body.appName, 40)}", look "${clip(look.theme, 12)}" (${look.dark ? 'dark' : 'light'}), accent ${clip(look.accent, 20)}.`,

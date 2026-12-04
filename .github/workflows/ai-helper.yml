@@ -92,5 +92,10 @@ jobs:
             -d '{"device":"check-after-publish","mode":"box","what":"a tiny tip calculator: type the bill, pick 15, 18 or 20 percent, see the tip","appName":"Check","look":{"theme":"pulse","dark":true}}')
           echo "$M" | jq -c '{title, w, h, reply, searched, n: (.html | length)}'
           echo "$M" | jq -e '.html | length > 100' > /dev/null || echo "::warning::The AI could not make its own box. Look at the answer above."
+          # "Courses near me" must be looked up on the web, not written from memory
+          C=$(curl -sS -m 170 -X POST "$URL/make" -H 'Content-Type: application/json' \
+            -d '{"device":"check-after-publish","mode":"page","what":"coding courses near me","appName":"Check","look":{"theme":"pulse","dark":true},"where":{"lat":47.655,"lon":-122.308,"tz":"America/Los_Angeles"}}')
+          echo "$C" | jq -c '{title, reply, searched, n: (.html | length)}'
+          echo "$C" | jq -e '.searched >= 1' > /dev/null || echo "::warning::The AI did not search the web for courses near me."
           G=$(curl -sS -m 30 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"get","url":"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"}')
           echo "$G" | jq -c '{ok, type, games: (.body.events | length)}'
