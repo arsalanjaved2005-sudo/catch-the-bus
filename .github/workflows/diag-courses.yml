@@ -1,0 +1,26 @@
+name: Check courses near me (temporary)
+on:
+  push:
+    branches: [claude/project-thread-oxqstg]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the live AI helper
+        env:
+          URL: https://app-builder-ai.arsalanjaved2005.workers.dev
+        run: |
+          APP='{"name":"My app","theme":"pulse","pal":"mono","currentPage":"home","selectedBox":null,"pages":[{"id":"home","title":"Home","boxes":[{"id":"a1","type":"hero","title":"My app","w":4,"rows":1},{"id":"e1","type":"empty","w":4,"rows":1}]}]}'
+          for MSG in "find coding courses near me" "show me live courses near me" "courses near me"; do
+            echo "=== build (AI picks): $MSG"
+            curl -sS -m 90 -X POST "$URL/build" -H 'Content-Type: application/json' -H 'Origin: https://arsalanjaved2005-sudo.github.io' \
+              -d "{\"device\":\"diag-courses\",\"how\":\"auto\",\"message\":\"$MSG\",\"app\":$APP}" | jq -c '{reply, ops: [.ops[] | {op, type, what, props}], error}'
+          done
+          echo "=== make (whole page, with time zone, like the browser sends)"
+          curl -sS -m 170 -X POST "$URL/make" -H 'Content-Type: application/json' -H 'Origin: https://arsalanjaved2005-sudo.github.io' \
+            -d '{"device":"diag-courses","mode":"page","what":"courses near me","appName":"My app","look":{"theme":"pulse","dark":true},"where":{"lat":47.655,"lon":-122.308,"tz":"America/Los_Angeles"}}' | jq -c '{title, reply, searched, n: (.html | length), error, status}'
+          echo "=== make (box, no location)"
+          curl -sS -m 170 -X POST "$URL/make" -H 'Content-Type: application/json' -H 'Origin: https://arsalanjaved2005-sudo.github.io' \
+            -d '{"device":"diag-courses","mode":"box","what":"live coding courses near me","appName":"My app","look":{"theme":"pulse","dark":true},"where":{"tz":"America/Los_Angeles"}}' | jq -c '{title, reply, searched, n: (.html | length), error, status}'
