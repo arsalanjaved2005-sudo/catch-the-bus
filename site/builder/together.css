@@ -1,0 +1,26 @@
+/* Build together: invite button, friends' faces, and who is working on which box */
+.tgBtn{position:relative}
+.tgBtn .tgDot{display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#8d99ae;box-shadow:0 0 0 2px var(--panel,#0b0d12)}
+.tgBtn[data-s=on] .tgDot{display:block;background:#22c55e}
+.tgBtn[data-s=wait] .tgDot,.tgBtn[data-s=off] .tgDot{display:block;background:#f4b400;animation:tgBlink 1s infinite}
+@keyframes tgBlink{50%{opacity:.3}}
+.tgPeople{display:flex;align-items:center;margin-right:2px}
+.tgPeople[hidden]{display:none}
+.tgFace{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;border:2px solid var(--panel,#0b0d12);background:var(--who);color:#fff;font:800 13px Inter,sans-serif;margin-left:-8px;cursor:pointer;flex:none}
+.tgFace:first-child{margin-left:0}
+.tgMore{font-size:12px;font-weight:700;color:var(--dim);margin-left:4px}
+.mode-edit .sec.tgBusy{box-shadow:0 0 0 3px var(--who)!important}
+.tgTag{position:absolute;top:6px;right:8px;z-index:6;background:var(--who);color:#fff;font:700 11px/1 Inter,sans-serif;padding:4px 7px;border-radius:99px;pointer-events:none;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.tgCodeLine{margin:6px 0 12px;color:var(--dim)}
+.tgCodeLine b{font:800 24px "Inter Tight",Inter,sans-serif;letter-spacing:.12em;color:var(--ink);margin-left:6px}
+.tgStop{margin-top:10px;width:100%;min-height:40px;color:#ef6461!important;font-weight:600}
+.tgColors{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:18px}
+.tgColors button{width:38px;height:38px;min-height:38px;border-radius:50%;border:0;padding:0;cursor:pointer}
+.tgColors button[aria-pressed=true]{box-shadow:0 0 0 3px var(--panel,#0b0d12),0 0 0 6px currentColor;color:var(--ink)}
+#tgNameGo,#tgCodeGo{width:100%}
+.tgCodeIn{text-align:center;text-transform:uppercase;letter-spacing:.2em;font-weight:800;margin-bottom:14px}
+.tgJoinIn{text-align:center;padding-top:18vh}
+.tgSpin{width:44px;height:44px;margin:0 auto 18px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--spark);animation:tgSpin .8s linear infinite}
+@keyframes tgSpin{to{transform:rotate(1turn)}}
+@media(max-width:900px){.tgFace{width:26px;height:26px;min-height:26px;font-size:12px}}
+@media(max-width:900px){.top .tgBtn span[aria-hidden]{display:inline;font-size:17px}}

@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="appmode.css">
 <link rel="stylesheet" href="personal.css">
 <link rel="stylesheet" href="mystuff.css">
+<link rel="stylesheet" href="together.css">
 <link rel="stylesheet" href="dark.css">
 <link rel="stylesheet" href="views.css">
 </head>
@@ -39,6 +40,8 @@
     <div class="topRight">
       <button id="bUndo" class="iconBtn" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <a id="bFree" class="ghost freeLink" href="free/" title="Try the new free design editor: text boxes, fonts, shapes and pictures anywhere">✏️<span>Free design</span><small>New</small></a>
+      <div id="tgPeople" class="tgPeople" hidden></div>
+      <button id="bTogether" class="ghost tgBtn" title="Build this app with friends"><span aria-hidden="true">👥</span><span>Invite</span><i class="tgDot"></i></button>
       <button id="bShare" class="ghost"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2z" fill="currentColor"/></svg><span>Share</span></button>
       <button id="bPreview" class="primary"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Try my app</span></button>
     </div>
@@ -94,6 +97,42 @@
   </div>
 </div>
 
+<!-- Build together -->
+<div id="tgInvite" class="modalWrap" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tgTitle">
+    <button id="tgClose" class="iconBtn mClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <h2 id="tgTitle">Build together 👥</h2>
+    <p class="say">Friends who open this can change the app with you, at the same time. You see their changes right away.</p>
+    <div id="tgQr" class="qrBox"></div>
+    <p class="tgCodeLine">Or type this code: <b id="tgCode"></b></p>
+    <div class="linkRow"><input id="tgLink" readonly aria-label="Invite link"><button id="tgCopy" class="primary">Copy</button><button id="tgSend" class="primary" hidden>Send</button></div>
+    <ol class="shPhone"><li><i>1</i><span>Your friend scans the code, opens the link, or taps <b>Join a friend's app</b> and types the code.</span></li><li><i>2</i><span>They type their name. Now you both see the same app.</span></li><li><i>3</i><span>Each person's box gets a coloured outline with their name, so you don't change the same box.</span></li></ol>
+    <p class="shNote">Anyone with the code can change this app, so only give it to friends. Up to 12 people.</p>
+    <button id="tgStop" class="ghost tgStop" type="button">Stop building together</button>
+  </div>
+</div>
+<div id="tgNameBox" class="modalWrap" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tgNameTitle">
+    <h2 id="tgNameTitle">Hi! 👋</h2>
+    <p id="tgNameWhy" class="say"></p>
+    <input id="tgName" class="bigInput" maxlength="20" placeholder="Your name" autocomplete="nickname">
+    <p class="say" style="margin:14px 0 6px">Pick your colour:</p>
+    <div id="tgColors" class="tgColors"></div>
+    <button id="tgNameGo" class="primary big" type="button">Let's go</button>
+  </div>
+</div>
+<div id="tgCodeBox" class="modalWrap" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tgCodeTitle">
+    <h2 id="tgCodeTitle">Join a friend's app</h2>
+    <p class="say">Type the 6-letter code your friend sees when they tap <b>👥 Invite</b>.</p>
+    <input id="tgCodeIn" class="bigInput tgCodeIn" maxlength="7" placeholder="KX7 P2M" autocapitalize="characters" autocomplete="off" spellcheck="false">
+    <button id="tgCodeGo" class="primary big" type="button">Join</button>
+  </div>
+</div>
+<section id="tgJoin" class="start" hidden>
+  <div class="startInner tgJoinIn"><div class="tgSpin" aria-hidden="true"></div><h1>Joining…</h1><p id="tgJoinMsg" class="say"></p><button id="tgJoinBack" class="ghost big" type="button">Back</button></div>
+</section>
+
 <div id="toast" class="toast" role="status" hidden></div>
 <input id="filePick" type="file" accept="image/*" hidden>
 
@@ -111,5 +150,6 @@
 <script src="sketch.js"></script>
 <script src="appmode.js"></script>
 <script src="views.js"></script>
+<script src="together.js"></script>
 </body>
 </html>

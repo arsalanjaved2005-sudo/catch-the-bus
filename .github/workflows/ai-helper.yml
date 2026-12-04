@@ -59,6 +59,8 @@ jobs:
         run: |
           sleep 5
           curl -sS "$URL/"; echo
+          # Build together rooms are switched on (a plain visit gets "websocket_only")
+          curl -sS "$URL/room/ABCDEF" | jq -e '.error == "websocket_only"' > /dev/null
           B=$(curl -sS -m 90 -X POST "$URL/build" -H 'Content-Type: application/json' \
             -d '{"device":"check-after-publish","message":"tell me if bus 8 is late so i know to run, and add a 60 second timer","app":{"name":"My app","theme":"serious","pal":"classic","currentPage":"home","selectedBox":null,"pages":[{"id":"home","title":"Home","boxes":[{"id":"a1","type":"hero","title":"My app","w":4,"rows":1}]}]}}')
           echo "$B" | jq .

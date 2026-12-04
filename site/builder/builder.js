@@ -47,7 +47,7 @@ function save(now) {
   clearTimeout(saveT);
   const go = () => {
     if (shared) return;
-    try { const all = allApps(); state.id = state.id || uid(); state.at = Date.now(); all[state.id] = state; localStorage.setItem(KEY, JSON.stringify(all)); $('saved').textContent = 'Saved on this device'; }
+    try { const all = allApps(); state.id = state.id || uid(); state.at = Date.now(); all[state.id] = state; localStorage.setItem(KEY, JSON.stringify(all)); $('saved').textContent = state.room ? 'Building together' : 'Saved on this device'; window.Together && Together.changed(); }
     catch { $('saved').textContent = 'Not saved: too big'; toast('This app is too big to save on this device. Try a smaller photo.'); }
   };
   now ? go() : (saveT = setTimeout(go, 300));
@@ -1543,9 +1543,10 @@ function wiz() {
         <button class="way" type="button" data-w="q"><span class="e">🪄</span><span><b>Describe my idea</b><span>Tell me your idea, I'll set it up, then you change anything.</span></span></button>
         <button class="way" type="button" data-w="t"><span class="e">🧩</span><span><b>Pick a template</b><span>Start from a game, a vote, a tracker and more.</span></span></button>
         <button class="way" type="button" data-w="b"><span class="e">✏️</span><span><b>Start with a blank app</b><span>Design it all yourself.</span></span></button>
+        <button class="way" type="button" data-w="join"><span class="e">👥</span><span><b>Join a friend's app <small class="newTag">New</small></b><span>Got a code from a friend? Build the same app together, at the same time.</span></span></button>
         <a class="way" href="free/"><span class="e">🎨</span><span><b>Free design <small class="newTag">New</small></b><span>Text boxes, fonts, shapes and pictures anywhere. No phone frame.</span></span></a>
-      </div>${apps.length ? `<p class="pLabel" style="margin-top:22px">Keep building</p><div class="ideas">${apps.map(a => `<button type="button" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>` : ''}`;
-    el.querySelectorAll('.way').forEach(b => b.onclick = () => { const w = b.dataset.w; if (w === 'me' || w === 'proj') return QuickStart.open(w === 'me' ? 'personal' : 'project'); if (w === 'q') W.step = 0; else if (w === 't') W.step = -2; else return fromTemplate(tplById('blank-app')); wiz(); });
+      </div>${apps.length ? `<p class="pLabel" style="margin-top:22px">Keep building</p><div class="ideas">${apps.map(a => `<button type="button" data-id="${esc(a.id)}">${a.room ? '👥 ' : ''}${esc(a.name)}</button>`).join('')}</div>` : ''}`;
+    el.querySelectorAll('.way').forEach(b => b.onclick = () => { const w = b.dataset.w; if (w === 'join') return Together.askCode(); if (w === 'me' || w === 'proj') return QuickStart.open(w === 'me' ? 'personal' : 'project'); if (w === 'q') W.step = 0; else if (w === 't') W.step = -2; else return fromTemplate(tplById('blank-app')); wiz(); });
     el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { state = allApps()[b.dataset.id]; openEditor(); });
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {});
     return;
@@ -1628,7 +1629,8 @@ function openEditor(t) {
   editor.reset(); editor.hist = []; $('msgs').innerHTML = ''; state.chat.forEach(drawMsg);
   render(); renderSteps(); renderBadge(); suggest(); save(); renderTemplates(); AI.status();
   openPanel('aiSide', innerWidth <= 900 ? t === 'help' : false);
+  window.Together && Together.opened();
 }
-$('bHome').onclick = () => { save(true); editor.reset(); $('app').hidden = true; $('start').hidden = false; W.step = -1; wiz(); };
+$('bHome').onclick = () => { save(true); window.Together && Together.closed(); editor.reset(); $('app').hidden = true; $('start').hidden = false; W.step = -1; wiz(); };
 if (location.hash.startsWith('#app=')) openShared(location.hash.slice(5)).then(ok => { if (!ok) wiz(); }); else wiz();
 addEventListener('hashchange', () => { if (location.hash.startsWith('#app=')) openShared(location.hash.slice(5)); });
