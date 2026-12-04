@@ -73,7 +73,7 @@ const Pop = {
 };
 
 // ---------- Swipe sideways to the next page ----------
-const NOSWIPE = '.noSwipe, .leaflet-container, .mapEl, .gMap, input, textarea, select, [contenteditable="true"], .wFull, .wPop, .wCar, .wWheel';
+const NOSWIPE = '.noSwipe, .fdItem, .fdBar, .leaflet-container, .mapEl, .gMap, input, textarea, select, [contenteditable="true"], .wFull, .wPop, .wCar, .wWheel';
 const Swipe = {
   order() { return state.screens.filter(s => !s.own); },
   attach(scr) {
@@ -158,13 +158,14 @@ const PhotoPick = {
     document.body.append(el);
     el.onclick = e => { if (e.target === el) this.close(); };
     el.querySelector('.wsX').onclick = () => this.close();
-    el.querySelector('[data-w=cam]').onclick = () => { this.close(); pickFile(this.id, true); };
-    el.querySelector('[data-w=dev]').onclick = () => { this.close(); pickFile(this.id, false); };
+    el.querySelector('[data-w=cam]').onclick = () => { this.close(); pickFile(this.cb || this.id, true); };
+    el.querySelector('[data-w=dev]').onclick = () => { this.close(); pickFile(this.cb || this.id, false); };
     el.querySelector('.picFind').onsubmit = e => { e.preventDefault(); this.search(el.querySelector('.picFind input').value); };
     return el;
   },
-  open(id, mode = 'set') {
-    this.id = id; this.mode = mode; const el = this.sheet(), x = findSec(id);
+  // open(id) fills a box; open(null, 'set', cb, words) hands the picture to cb(src, info) instead
+  open(id, mode = 'set', cb, words) {
+    this.id = id; this.mode = mode; this.cb = cb || null; const el = this.sheet(), x = id ? findSec(id) : (words ? { q: words } : null);
     el.querySelector('.picRes').innerHTML = ''; el.hidden = false;
     const q = el.querySelector('.picFind input'); q.value = x && (x.q || x.title || x.label) || '';
     if (q.value && q.value !== 'Photos') this.search(q.value); else if (!coarse) setTimeout(() => q.focus(), 50);
@@ -186,7 +187,7 @@ const PhotoPick = {
     const pics = await this.find(q);
     if (!pics.length) { res.innerHTML = "<p class=\"picWait\">No pictures found. Try another word, or take a photo.</p>"; return; }
     res.innerHTML = pics.map((p, k) => `<button type="button" data-k="${k}"><img alt="${esc(p.title)}" src="${esc(p.thumb || p.src)}" loading="lazy"></button>`).join('');
-    res.querySelectorAll('button').forEach(b => b.onclick = () => { const p = pics[+b.dataset.k], x = findSec(this.id); if (!x) return; checkpoint(); this.put(x, p.src, p.title, p); editor.refresh(); save(true); markDid('image'); if (this.mode === 'set') this.close(); else toast('Added! Pick more, or close.'); });
+    res.querySelectorAll('button').forEach(b => b.onclick = () => { const p = pics[+b.dataset.k]; if (this.cb) { const cb = this.cb; this.close(); return cb(p.src, p); } const x = findSec(this.id); if (!x) return; checkpoint(); this.put(x, p.src, p.title, p); editor.refresh(); save(true); markDid('image'); if (this.mode === 'set') this.close(); else toast('Added! Pick more, or close.'); });
   },
   put(x, src, cap, p) {
     const credit = p && p.by ? `${p.by}${p.lic ? ' · CC ' + p.lic : ''}` : '';

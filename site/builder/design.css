@@ -1,0 +1,73 @@
+/* Design: things you put anywhere on top of your template (design.js) */
+.appGrid{position:relative;isolation:isolate}
+.fdLayer{position:absolute;inset:0;pointer-events:none}
+.fdBack{z-index:-1}
+.fdFront{z-index:20}
+.fdBg{position:absolute;inset:0}
+.screen.fdHasBg .appHead,.screen.fdHasBg .tabBar{background:color-mix(in srgb,var(--hBg,#000) 55%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+.fdItem{position:absolute;box-sizing:border-box;transform-origin:50% 50%;display:flex}
+.fdIn{position:relative;flex:1;display:flex;min-width:0;border-radius:inherit;overflow:hidden}
+.k-emoji .fdIn,.k-shape:not(.sh-rect):not(.sh-round):not(.sh-ellipse):not(.sh-pill) .fdIn{overflow:visible}
+.fdTxt{position:relative;flex:1;display:flex;flex-direction:column;justify-content:flex-start;padding:calc(6px * var(--fs,1)) calc(8px * var(--fs,1));line-height:1.2;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;min-width:0}
+.k-shape .fdTxt{justify-content:center;padding:calc(10px * var(--fs,1))}
+.sh-bubble .fdTxt{padding-bottom:30%}
+.fdTxt[contenteditable=true]{cursor:text;-webkit-user-select:text;user-select:text}
+.fdSvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fdImg{width:100%;height:100%;display:block;border-radius:inherit;-webkit-user-drag:none}
+.fdNoPic{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:26px;background:rgba(128,138,160,.18);border:2px dashed rgba(160,170,190,.6);border-radius:inherit;color:inherit}
+.fdNoPic span{font-size:12px;font-weight:700;opacity:.8}
+.fdEmo{flex:1;display:flex;align-items:center;justify-content:center;font-size:calc(var(--hpx) * .82);line-height:1}
+.taps{pointer-events:auto;cursor:pointer}
+.taps:active{transform:scale(.97)}
+
+/* editing */
+.mode-edit .fdItem{pointer-events:auto;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.mode-edit .fdItem:hover{outline:1.5px dashed rgba(142,162,255,.7);outline-offset:2px}
+.mode-edit .fdItem.on{outline:2px solid #8ea2ff;outline-offset:2px}
+.mode-edit .fdItem.typing{cursor:text}
+.fdH{position:absolute;display:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #8ea2ff;box-shadow:0 2px 6px rgba(0,0,0,.35);z-index:2}
+.fdItem.on .fdH{display:block}
+.fdH.rs{right:-10px;bottom:-10px;cursor:nwse-resize}
+.fdH.rw{right:-10px;top:calc(50% - 8px);width:10px;height:22px;border-radius:6px;top:calc(50% - 11px);cursor:ew-resize}
+.fdH.rt{left:calc(50% - 8px);top:-30px;cursor:grab}
+.fdH.rt::after{content:"";position:absolute;left:5px;top:14px;width:2px;height:14px;background:#8ea2ff}
+.k-emoji .fdH.rw{display:none!important}
+@media (pointer:coarse){.fdH{width:22px;height:22px}.fdH.rs{right:-13px;bottom:-13px}.fdH.rt{left:calc(50% - 11px);top:-36px}.fdH.rt::after{left:8px;top:20px}}
+.fdGuide{position:absolute;left:50%;top:0;bottom:0;width:0;border-left:1.5px dashed #ff5d8f;opacity:0;pointer-events:none}
+.fdGuide.show{opacity:1}
+
+/* the bar above the phone */
+.stage{position:relative}
+.fdBar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:6px;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:thin;padding:7px 8px;border-radius:14px;background:rgba(27,31,39,.96);border:1px solid var(--line2,#39415a);box-shadow:0 12px 34px rgba(0,0,0,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink,#e8ebf2);font-size:13px;white-space:nowrap}
+.fdBar[hidden]{display:none}
+.fdBar>*{flex:none}
+.fdName{font-weight:700;padding:0 4px}
+.fdDiv{flex:none;width:1px;height:24px;background:var(--line2,#39415a)}
+.fdGrow{flex:1}
+.fdB{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;border-radius:9px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.fdB:hover{background:var(--panel2,#262c3b);border-color:var(--line,#262a33)}
+.fdB.ic{min-width:34px;justify-content:center;padding:0 6px}
+.fdB.act{background:var(--selBg,#262c3b);color:var(--spark,#8ea2ff);border-color:var(--spark,#8ea2ff)}
+.fdB.danger:hover{background:#4a1a1f}
+.fdDone{background:var(--spark,#8ea2ff);color:var(--sparkInk,#0b0d12)}
+.fdDone:hover{background:var(--spark,#8ea2ff);filter:brightness(1.08)}
+.fdDot{width:16px;height:16px;border-radius:50%;border:1.5px solid rgba(255,255,255,.5);flex:none}
+.fdDot.ring{background:transparent;border-width:3px}
+.fdSel{flex:none;min-height:34px;max-width:150px;border-radius:9px;border:1px solid var(--line,#262a33);background:var(--panel2,#1b1f27);color:inherit;font:inherit;font-weight:600;padding:0 8px}
+.fdStep{display:inline-flex;align-items:center;gap:2px;flex:none}
+.fdStep b{min-width:24px;text-align:center}
+.fdRange input{width:70px;accent-color:var(--spark,#8ea2ff)}
+
+.fdPop{position:fixed;z-index:200;width:252px;padding:10px;border-radius:14px;background:#1b1f27;border:1px solid #39415a;box-shadow:0 18px 44px rgba(0,0,0,.55);display:flex;flex-wrap:wrap;gap:5px;color:#e8ebf2}
+.fdPop[hidden]{display:none}
+.fdPop p{width:100%;margin:6px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#8a91a3}
+.fdSw{width:20px;height:20px;border-radius:6px;border:1px solid rgba(255,255,255,.18);padding:0;cursor:pointer}
+.fdSw:hover{transform:scale(1.15)}
+.fdSw.none{background:#fff;color:#e5383b;font-weight:800;font-size:12px;line-height:1}
+.fdAny{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:13px;font-weight:600}
+.fdAny input[type=color]{width:44px;height:28px;border:0;background:none;padding:0}
+.fdAny .fdEmoIn{width:60px;min-height:30px;border-radius:8px;border:1px solid #39415a;background:#0e1014;color:#fff;text-align:center;font-size:18px}
+.fdEmos{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;width:100%}
+.fdEmos button{font-size:20px;background:none;border:0;border-radius:8px;padding:3px;cursor:pointer}
+.fdEmos button:hover{background:#262c3b}
