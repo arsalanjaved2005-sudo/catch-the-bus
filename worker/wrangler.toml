@@ -14,6 +14,12 @@ FEED_PER_DEVICE = "600"   # news and Canvas calendar look-ups per phone per day 
 ROOM_PER_DEVICE = "200"   # times a phone can join a build-together room per day
 PER_NETWORK = "1500"      # per internet connection (a whole school can share one)
 TOTAL_PER_DAY = "3000"    # everything together, protects the bill
+# "Make it yourself": the AI writes its own box or whole page (and can search the web first).
+CODE_MODEL = "claude-opus-5-5"   # writes the code. Cheaper: "claude-sonnet-5-5" (about half) or "claude-haiku-5-5" (about 1/40, weaker code)
+CODE_EFFORT = "low"              # how hard it thinks: low, medium or high (higher = better code, costs more)
+MAKE_PER_DEVICE = "15"           # new boxes, pages, changes and fixes per phone or laptop per day
+MAKE_TOTAL_PER_DAY = "300"       # for everyone together, protects the bill
+MAKE_SEARCHES = "3"              # web searches allowed in one make
 
 [[durable_objects.bindings]]
 name = "LIMITS"

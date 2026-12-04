@@ -2,6 +2,7 @@
 // A tiny private server: it keeps the Claude API key secret, checks daily limits, and talks to Claude.
 //   POST /build  { device, message, app, history }  -> { reply, question, choices, ops, left }
 //   POST /design { device, message, design, history } -> { reply, ops, left }   (Free design; shares the build limits)
+//   POST /make   { device, mode: box|page, what, html?, change?, error? } -> { reply, title, emoji, w, h, html }   (the AI writes its own box or page, see make.js)
 //   POST /ask    { device, prompt, input, appName }  -> { answer, left }
 //   POST /feed   { device, kind: news|canvas|cal|rss|sports|prices|daily, ... } -> { items }   (passed through, never saved)
 //   POST /store  { device, app, answers, found } -> { verdict, summary, issues, ops, listing, left }   (App Store check; shares the build limits)
@@ -14,6 +15,7 @@ import { BUILD_SYSTEM, ASK_SYSTEM, TODAY_SYSTEM, DESIGN_SYSTEM, STORE_SYSTEM } f
 import { getNews, getCanvas } from './feeds.js';
 import { Room } from './room.js';
 import { getFeed, getTopic, getSports, getPrices, getDaily } from './more.js';
+import { make, getUrl } from './make.js';
 
 const TYPES = ['hero', 'text', 'card', 'check', 'poll', 'sticker', 'space', 'image', 'map', 'list', 'stat', 'quiz', 'timer', 'score', 'button', 'rule', 'ask', 'weather', 'chart', 'spot', 'clues', 'tapmap', 'daily', 'hotcold', 'quakes', 'iss', 'air', 'wxnow', 'daylight', 'goals', 'countdown', 'flags', 'due', 'news', 'today', 'cal', 'feed', 'sports', 'stocks', 'daily', 'busstop', 'todo', 'chores', 'water', 'sleep', 'habits', 'study', 'money',
   'ring', 'streak', 'level', 'leader', 'spin', 'dice', 'coin', 'mood', 'flash', 'quote', 'clock', 'carousel', 'empty'];
@@ -39,6 +41,8 @@ const OP_SHAPES = [
   opShape('look', { theme: { type: 'string', enum: ['serious', 'goofy', 'pulse', 'bright', 'glass', ''] }, pal: { type: 'string', enum: ['classic', 'ocean', 'forest', 'candy', 'sunset', 'night', 'mono', 'mint', 'ice', 'violet', 'ember', 'lime', 'gold', 'oled', 'pop', 'grass', 'sky', 'grape', 'dark', 'aurora', 'deep', ''] } }),
   opShape('name', { name: str }),
   opShape('layout', { preset: { type: 'string', enum: ['stack', 'four', 'bigsmall', 'mosaic', 'dashboard', 'gallery'] }, page: str }),
+  opShape('custom', { what: str, w: int, h: int, page: str, after: str, id: str }),
+  opShape('customPage', { what: str, name: str }),
   opShape('try', {})
 ];
 
@@ -125,12 +129,13 @@ const json = (data, status, headers) => new Response(JSON.stringify(data), { sta
 async function limit(env, req, device, kind) {
   const ip = req.headers.get('CF-Connecting-IP') || 'ip?';
   const dev = clip(device, 40).replace(/[^\w-]/g, '') || 'anon';
-  const perDevice = kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : kind === 'today' ? num(env.TODAY_PER_DEVICE, 8) : kind === 'feed' ? num(env.FEED_PER_DEVICE, 300) : kind === 'pics' ? num(env.PICS_PER_DEVICE, 150) : kind === 'room' ? num(env.ROOM_PER_DEVICE, 200) : num(env.BUILD_PER_DEVICE, 40);
+  const perDevice = kind === 'make' ? num(env.MAKE_PER_DEVICE, 15) : kind === 'ask' ? num(env.ASK_PER_DEVICE, 30) : kind === 'today' ? num(env.TODAY_PER_DEVICE, 8) : kind === 'feed' ? num(env.FEED_PER_DEVICE, 300) : kind === 'pics' ? num(env.PICS_PER_DEVICE, 150) : kind === 'room' ? num(env.ROOM_PER_DEVICE, 200) : num(env.BUILD_PER_DEVICE, 40);
   const perIp = num(env.PER_NETWORK, 1500); // a whole school can share one network
-  const total = kind === 'feed' ? num(env.FEED_TOTAL_PER_DAY, 15000) : num(env.TOTAL_PER_DAY, 3000); // protects the bill (feeds cost no AI)
+  const total = kind === 'make' ? num(env.MAKE_TOTAL_PER_DAY, 300) : kind === 'feed' ? num(env.FEED_TOTAL_PER_DAY, 15000) : num(env.TOTAL_PER_DAY, 3000); // protects the bill (feeds cost no AI)
   const stub = env.LIMITS.get(env.LIMITS.idFromName('all'));
   if (kind === 'pics') return stub.take([`pics|d|${dev}`, `pics|ip|${ip}`, 'pics|total'], [perDevice, perIp * 4, total * 10]); // picture searches cost nothing, so they get their own counts
   if (kind === 'room') return stub.take([`room|d|${dev}`, `room|ip|${ip}`, 'room|total'], [perDevice, perIp * 10, 50000]); // joining costs no AI, so it gets its own counts
+  if (kind === 'make') return stub.take([`make|d|${dev}`, `make|ip|${ip}`, 'make|total', 'total'], [perDevice, Math.max(30, Math.round(perIp / 10)), total, num(env.TOTAL_PER_DAY, 3000)]); // the AI writing its own code costs more, so it has its own, smaller count
   const pool = kind === 'feed' ? 'feed|' : '';
   return stub.take([`${kind}|d|${dev}`, `${pool}ip|${ip}`, `${pool}total`], [perDevice, kind === 'feed' ? perIp * 10 : perIp, total]);
 }
@@ -175,7 +180,8 @@ async function build(body, env, client) {
   const app = JSON.stringify(body.app ?? {}).slice(0, 24000);
   const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
     .map(h => `${h.who === 'me' ? 'Student' : 'You'}: ${clip(h.text, 300)}`).join('\n');
-  const user = `${history ? `Recent chat:\n${history}\n\n` : ''}The app right now:\n${app}\n\nThe student says: ${message}`;
+  const how = body.how === 'boxes' ? '\n\n(The student chose: use ONLY ready-made boxes this time, never custom or customPage.)' : body.how === 'box' ? '\n\n(The student chose: make a brand-new box of your own with a custom op.)' : body.how === 'page' ? '\n\n(The student chose: design a whole page yourself with a customPage op.)' : '';
+  const user = `${history ? `Recent chat:\n${history}\n\n` : ''}The app right now:\n${app}\n\nThe student says: ${message}${how}`;
   const res = await client.messages.create({
     model: env.MODEL || 'claude-haiku-5-5',
     max_tokens: 6000,
@@ -298,8 +304,8 @@ export default {
       if (!lim.ok) return json({ error: 'limit', pics: [] }, 429, h);
       try { return json(await pics(url, env), 200, { ...h, 'Cache-Control': 'public, max-age=3600' }); } catch { return json({ pics: [], error: 'offline' }, 502, h); }
     }
-    if (req.method !== 'POST' || !['/build', '/design', '/ask', '/feed', '/today', '/store'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
-    if (Number(req.headers.get('Content-Length') || 0) > 260000) return json({ error: 'too_big' }, 413, h);
+    if (req.method !== 'POST' || !['/build', '/design', '/ask', '/feed', '/today', '/store', '/make'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
+    if (Number(req.headers.get('Content-Length') || 0) > 400000) return json({ error: 'too_big' }, 413, h);
 
     let body;
     try { body = await req.json(); } catch { return json({ error: 'bad_json' }, 400, h); }
@@ -311,6 +317,7 @@ export default {
       if (!lim.ok) return json({ error: 'limit', left: 0 }, 429, h);
       try {
         const k = body.kind;
+        if (k === 'get') { const g = await getUrl(body.url); return json(g.data, g.status, { ...h, 'Cache-Control': 'no-store' }); }
         const r = k === 'canvas' ? await getCanvas(body.link) : k === 'cal' ? await getCanvas(body.link, true)
           : k === 'rss' ? await getFeed(body.link) : k === 'topic' ? await getTopic(body.q) : k === 'sports' ? await getSports(String(body.team || ''))
           : k === 'prices' ? await getPrices(body.symbols, String(body.range || '1m'), env) : k === 'daily' ? await getDaily(String(body.what || ''), env)
@@ -323,9 +330,9 @@ export default {
     const lim = await limit(env, req, body.device, kind === 'design' || kind === 'store' ? 'build' : kind); // Free design and the App Store check share the 40 building turns a day
     if (!lim.ok) return json({ error: 'limit', left: 0 }, 429, h);
 
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 45000 });
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: kind === 'make' ? 150000 : 45000 });
     try {
-      const r = kind === 'ask' ? await ask(body, env, client) : kind === 'design' ? await design(body, env, client) : kind === 'today' ? await today(body, env, client) : kind === 'store' ? await store(body, env, client) : await build(body, env, client);
+      const r = kind === 'make' ? await make(body, env, client) : kind === 'ask' ? await ask(body, env, client) : kind === 'design' ? await design(body, env, client) : kind === 'today' ? await today(body, env, client) : kind === 'store' ? await store(body, env, client) : await build(body, env, client);
       return json({ ...r.data, left: lim.left }, r.status, h);
     } catch (e) {
       if (e instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 503, h);

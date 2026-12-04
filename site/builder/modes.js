@@ -17,13 +17,14 @@
   // Which toolbar menus live in which category. Anything not listed still shows, under "More".
   const GROUPS = {
     add: [
+      ['Made by AI', ['Make your own']],
       ['Basics', ['Words', 'Pictures', 'Photos', 'Layout', 'Pages']],
       ['Games & fun', ['Game', 'Fun', 'Class', 'World']],
       ['Live info', ['My stuff', 'Live data', 'Buses & maps', 'Smart', 'Make']]],
     design: [['', ['Look', 'Design', 'Sketch']]]
   };
   const NAMES = { Look: 'Colours & style', Design: 'Decorate', Make: 'Numbers & meters', Smart: 'Smart boxes', World: 'World & facts', 'My stuff': 'My day', Layout: 'Boxes & space' };
-  const SUBS = { Look: 'Dark, bright or glassy', Design: 'Words, shapes, emoji anywhere', Sketch: 'Draw your idea', Words: 'Titles, cards, messages', Pictures: 'Photos and stickers', Photos: 'Camera or search', Layout: 'Empty boxes and patterns', Pages: 'New pages and buttons', Game: 'Quiz, score, timers', Fun: 'Dice, wheel, flash cards', Class: 'Votes and checklists', World: 'Facts from around the world', 'My stuff': 'Classes, calendar, to-do', 'Live data': 'Weather, rain, air', 'Buses & maps': 'Live buses and maps', Smart: 'Boxes that react', Make: 'Rings, bars, streaks' };
+  const SUBS = { 'Make your own': 'The AI makes a new box or page', Look: 'Dark, bright or glassy', Design: 'Words, shapes, emoji anywhere', Sketch: 'Draw your idea', Words: 'Titles, cards, messages', Pictures: 'Photos and stickers', Photos: 'Camera or search', Layout: 'Empty boxes and patterns', Pages: 'New pages and buttons', Game: 'Quiz, score, timers', Fun: 'Dice, wheel, flash cards', Class: 'Votes and checklists', World: 'Facts from around the world', 'My stuff': 'Classes, calendar, to-do', 'Live data': 'Weather, rain, air', 'Buses & maps': 'Live buses and maps', Smart: 'Boxes that react', Make: 'Rings, bars, streaks' };
   const name = g => NAMES[g.l] || g.l;
   const groupsFor = m => {
     const all = GROUPS.add.concat(GROUPS.design).flatMap(([, l]) => l);

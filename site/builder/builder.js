@@ -525,7 +525,7 @@ class Screen {
   }
   refresh() {
     const s = scrById(this.id); if (!s) return;
-    this.el.className = `screen t-${state.theme} mode-${this.mode}`;
+    this.el.className = `screen t-${state.theme} mode-${this.mode}${s.sections.some(y => y.type === 'custom' && y.full) ? ' fullPage' : ''}`;
     const pal = palOf(state.theme, state.pal); for (const v of PALVARS) pal[v] ? this.el.style.setProperty(v, pal[v]) : this.el.style.removeProperty(v);
     this.el.querySelector('.bgfx').innerHTML = (state.theme === 'goofy' ? '<i class="blob a"></i><i class="blob b"></i><i class="blob c"></i>' : '') + (s.sketch && typeof Sketch !== 'undefined' ? Sketch.svg(s.sketch, 'pageSk') : '');
     const h1 = this.el.querySelector('h1'); if (document.activeElement !== h1) h1.textContent = s.title;
@@ -545,7 +545,7 @@ class Screen {
       if (this.body.children[k] !== i.wrap) this.body.insertBefore(i.wrap, this.body.children[k] || null);
       i.wrap.classList.toggle('sel', this.mode === 'edit' && sel === x.id);
       const w = wOf(x), h = hOf(x);
-      i.wrap.style.gridColumn = 'span ' + (w === 4 && FULLDESK.has(x.type) && this.el.closest('.desk') ? 8 : w); i.wrap.style.gridRow = h > 1 ? 'span ' + h : ''; i.wrap.dataset.w = w;
+      i.wrap.style.gridColumn = 'span ' + (w === 4 && (FULLDESK.has(x.type) || x.full) && this.el.closest('.desk') ? 8 : w); i.wrap.style.gridRow = h > 1 ? 'span ' + h : ''; i.wrap.dataset.w = w;
       if (glow.has(x.id)) { glow.delete(x.id); i.wrap.classList.remove('glow'); void i.wrap.offsetWidth; i.wrap.classList.add('glow'); }
       i.update(x); k++; Style.apply(i.wrap, x, this);
       for (const n of i.chrome || []) if (n.parentNode !== i.wrap) i.wrap.append(n); // keep the edit tools if a box redrew itself
@@ -1027,7 +1027,7 @@ const AI = {
 };
 // What the AI sees: the app without photos, each box with its size.
 function compactApp() {
-  const box = x => { const o = {}; for (const [k, v] of Object.entries(x)) { if (k === 'src') { if (v) o.photo = 'chosen'; continue; } if (k === 'pics') { o.photos = (v || []).length; continue; } if (k === 'alt' || k === 'credit') continue; if (k === 'strokes') { o.drawing = (v || []).length ? 'drawn by the student' : 'empty'; continue; } if (k === 'w' || k === 'ht' || v === '' || v == null) continue; o[k] = v; } o.w = wOf(x); o.rows = hOf(x); return o; };
+  const box = x => { const o = {}; for (const [k, v] of Object.entries(x)) { if (k === 'src') { if (v) o.photo = 'chosen'; continue; } if (k === 'pics') { o.photos = (v || []).length; continue; } if (k === 'alt' || k === 'credit' || k === 'versions' || k === 'web') continue; if (k === 'html') { o.ownCode = v ? 'yes (a box the AI made: see what)' : 'still being made'; continue; } if (k === 'strokes') { o.drawing = (v || []).length ? 'drawn by the student' : 'empty'; continue; } if (k === 'w' || k === 'ht' || v === '' || v == null) continue; o[k] = v; } o.w = wOf(x); o.rows = hOf(x); return o; };
   return { name: state.name, theme: state.theme, pal: state.pal || 'classic', currentPage: cur().id, selectedBox: sel || null, pages: state.screens.map(s => ({ id: s.id, title: s.title, boxes: s.sections.map(box) })) };
 }
 const PROPKEYS = { hero: ['title', 'text', 'emoji', 'color'], text: ['text', 'sz', 'align', 'color'], card: ['emoji', 'title', 'text', 'color'], check: ['title', 'items', 'color'], poll: ['question', 'options', 'color'], sticker: ['emoji', 'sz'], space: [], image: ['h'], map: ['style', 'buses', 'route', 'busColor', 'busSize', 'lat', 'lon', 'zoom', 'h'], list: ['route', 'limit', 'label'], stat: ['route', 'label', 'color', 'sz'], quiz: [], timer: ['secs', 'label', 'color', 'sz'], score: ['label', 'step', 'color', 'sz'], button: ['label', 'to', 'color', 'sz'], rule: ['title', 'source', 'route', 'place', 'units', 'cases', 'otherwise'], weather: ['title', 'place', 'view', 'units', 'color'], chart: ['title', 'data', 'range', 'place', 'units', 'color'], ask: ['title', 'prompt', 'placeholder', 'button', 'emoji', 'color'], due: ['title'], news: ['topic', 'title'], today: ['title', 'place'], countdown: ['label', 'emoji', 'date'], empty: [],
@@ -1142,15 +1142,23 @@ async function talk(raw, sketch) {
   raw = String(raw || '').trim(); if (!raw || busy) return;
   $('askInput').placeholder = 'Tell me your idea, in any words';
   if (!sketch && !AI.on || /^(undo|undo that|go back a step|try it|test it|preview)[.!]?$/i.test(raw)) return run(raw);
+  // The AI's own boxes and pages (custom.js): change the selected one, or make a new one if the person picked that.
+  if (window.Custom && !sketch) {
+    const how = Custom.how, selX = sel && findSec(sel);
+    if (selX && selX.type === 'custom' && how !== 'boxes' && !(how === 'page' && !selX.full)) { say(raw, 'me'); busy = true; try { await Custom.make({ id: selX.id, change: raw }); } finally { busy = false; } return; }
+    if (how === 'box' || how === 'page') { say(raw, 'me'); busy = true; try { await Custom.make({ mode: how, what: raw }); } finally { busy = false; } return; }
+  }
   say(raw, 'me'); busy = true;
   const wait = drawMsg({ who: 'bot wait', text: 'Building…' });
   $('phoneFrame').classList.add('building'); $('ask').classList.add('busy');
   const done = () => { wait.remove(); busy = false; $('phoneFrame').classList.remove('building'); $('ask').classList.remove('busy'); AI.status(); };
   try {
-    const d = await AI.post('/build', { message: raw, sketch: sketch || undefined, app: compactApp(), history: state.chat.slice(-7, -1).map(m => ({ who: m.who.split(' ')[0], text: m.text })) });
+    const d = await AI.post('/build', { message: raw, how: window.Custom ? Custom.how : undefined, sketch: sketch || undefined, app: compactApp(), history: state.chat.slice(-7, -1).map(m => ({ who: m.who.split(' ')[0], text: m.text })) });
     done();
     if (d.question && !(d.ops && d.ops.length)) return say(d.question, 'bot', { choices: d.choices || [] });
-    const changed = applyOps(d.ops || []);
+    const own = (d.ops || []).filter(o => o.op === 'custom' || o.op === 'customPage');
+    const changed = applyOps((d.ops || []).filter(o => !own.includes(o)));
+    if (own.length && window.Custom) { if (d.reply) say(d.reply, 'bot'); busy = true; try { await Custom.fromOps(own); } finally { busy = false; } return; }
     say(d.reply || (changed ? 'Done!' : "Hmm, I'm not sure what to change. Try saying it another way."), 'bot', changed ? { btns: true } : null);
   } catch (e) {
     done();
@@ -1400,7 +1408,7 @@ const b64u = bytes => { let s = ''; for (const b of bytes) s += String.fromCharC
 const unb64u = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
 async function encodeApp(app) {
-  const lite = { v: 2, name: app.name, theme: app.theme, pal: app.pal, screens: app.screens.map(s => ({ ...s, sections: s.sections.filter(x => x.type !== 'empty').map(x => x.type === 'image' ? { ...x, src: '' } : x) })) };
+  const lite = { v: 2, name: app.name, theme: app.theme, pal: app.pal, screens: app.screens.map(s => ({ ...s, sections: s.sections.filter(x => x.type !== 'empty').map(x => x.type === 'image' ? { ...x, src: '' } : x.type === 'custom' ? { ...x, versions: undefined } : x) })) };
   const raw = new TextEncoder().encode(JSON.stringify(lite));
   if (window.CompressionStream) return 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
   return 'j' + b64u(raw);

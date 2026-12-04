@@ -1,0 +1,47 @@
+/* ---------- The AI's own boxes and pages (custom.js) ---------- */
+.sec.s-custom{padding:0;overflow:visible;min-height:0}
+.sec.s-custom.card{background:transparent;border:none;box-shadow:none}
+.cxFrame{position:relative;border-radius:inherit;overflow:hidden;border-radius:18px;background:var(--card);border:1px solid var(--cLine,transparent)}
+.t-pulse .cxFrame{border-radius:22px}
+.cxIf{display:block;width:100%;border:0;background:transparent;color-scheme:normal}
+.cxShield{position:absolute;inset:0;z-index:2;cursor:pointer}
+.cxPlay .cxShield{display:none}
+.cxWait{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:16px;color:var(--sInk);
+  background:linear-gradient(110deg,var(--card) 30%,color-mix(in srgb,var(--card) 80%,var(--accent) 20%) 50%,var(--card) 70%);background-size:250% 100%}
+.cxWait[hidden]{display:none}
+.cxBusy .cxWait{animation:cxShine 1.6s linear infinite}
+.cxWait b{font:700 15px/1.2 'Inter Tight',Inter,sans-serif}
+.cxWait small{font-size:12px;color:var(--sDim);max-width:260px;line-height:1.35}
+.cxSpark{font-size:26px}
+.cxBusy .cxSpark{animation:cxSpin 1.2s ease-in-out infinite}
+@keyframes cxShine{from{background-position:120% 0}to{background-position:-130% 0}}
+@keyframes cxSpin{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.25) rotate(20deg)}}
+/* the box's own buttons, under it, when it is picked (or when it broke) */
+.cxBar{display:none;flex-wrap:wrap;gap:6px;margin-top:8px;position:relative;z-index:5}
+.mode-edit .sel .cxBar,.mode-edit .cxBroken .cxBar{display:flex}
+.cxBar button{min-height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--cLine,#2a3040);background:var(--card);color:var(--sInk);font:600 12.5px/1 Inter,sans-serif;cursor:pointer}
+.cxBar button:hover{border-color:var(--focus,#5ac8fa)}
+.cxBar .cxGo{background:#ff6b5e;border-color:#ff6b5e;color:#fff}
+.cxErr{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:999px;background:color-mix(in srgb,#ff6b5e 18%,transparent);color:#ff8a80;font:600 12.5px/1 Inter,sans-serif}
+.cxBroken .cxFrame{box-shadow:0 0 0 2px #ff6b5e}
+.cxPlay .cxFrame{box-shadow:0 0 0 2px var(--focus,#5ac8fa)}
+/* a whole page the AI designed: it fills the screen */
+.screen.fullPage .appBody{padding:0}
+.screen.fullPage.mode-edit .appBody{padding:24px 8px 10px}
+.screen.fullPage .appHead{display:none}
+.screen.fullPage .appHead:has(.back:not([hidden])){display:flex;position:absolute;z-index:5;background:none;border:0}
+.screen.fullPage .appHead:has(.back:not([hidden])) h1{display:none}
+.screen.fullPage .cxFull .cxFrame{border-radius:0;border:0}
+.screen.fullPage.mode-edit .cxFull .cxFrame{border-radius:14px}
+.desk .screen .cxFull{max-width:none}
+/* "How should the AI build it?" */
+.howWrap{padding:2px 14px 6px}
+.howQ{margin:0 0 6px;font:600 12px/1.2 Inter,sans-serif;color:var(--dim,#8a93a8)}
+.howRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.howRow button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;padding:6px 2px;border-radius:14px;border:1px solid var(--line,#2a3040);background:var(--panel2,#161a22);color:var(--ink,#eef1f6);font:600 11.5px/1.1 Inter,sans-serif;cursor:pointer}
+.howRow button span{font-size:17px}
+.howRow button[aria-pressed="true"]{border-color:var(--focus,#5ac8fa);background:color-mix(in srgb,var(--focus,#5ac8fa) 16%,var(--panel2,#161a22))}
+.howTip{margin:6px 0 0;font-size:11.5px;line-height:1.35;color:var(--dim,#8a93a8);min-height:15px}
+/* Free design shows the AI's boxes too */
+.fxW .s-custom .cxBar{display:none}
+.cxFull .cxBar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.cxFull .cxBar>*{flex:none}
