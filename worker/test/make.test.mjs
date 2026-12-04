@@ -32,3 +32,13 @@ test('make asks Claude with web search, and resumes a paused turn', async () => 
   assert.match(calls[0].messages[0].content, /lat 47\.65/);
   assert.equal(calls[1].messages[1].role, 'assistant');
 });
+
+test('courses near me always asks for a web search first', async () => {
+  const calls = [];
+  const stream = p => { calls.push(p); return { finalMessage: async () => ({ stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: 'TITLE: x\nEMOJI: 📚\nSIZE: 4 2\nSAY: ok\n<<<HTML\n<div>x</div>\nHTML>>>' }] }) }; };
+  const client = { messages: { stream }, beta: { messages: { stream } } };
+  await make({ mode: 'page', what: 'courses near me', where: { lat: 47.6, lon: -122.3 } }, {}, client);
+  assert.match(calls[0].messages[0].content, /use web_search FIRST/);
+  await make({ mode: 'box', what: 'a GPA calculator' }, {}, client);
+  assert.doesNotMatch(calls[1].messages[0].content, /use web_search FIRST/);
+});
