@@ -87,3 +87,10 @@ jobs:
           echo "$S" | jq -c '{name, record, next: (.next | length), past: (.past | length)}'
           D=$(curl -sS -m 45 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"daily","what":"space"}')
           echo "$D" | jq -c '{title, img}'
+          # The AI writes its own box (web search on, so this also checks the search tools and the fallback setting are accepted)
+          M=$(curl -sS -m 170 -X POST "$URL/make" -H 'Content-Type: application/json' \
+            -d '{"device":"check-after-publish","mode":"box","what":"a tiny tip calculator: type the bill, pick 15, 18 or 20 percent, see the tip","appName":"Check","look":{"theme":"pulse","dark":true}}')
+          echo "$M" | jq -c '{title, w, h, reply, searched, n: (.html | length)}'
+          echo "$M" | jq -e '.html | length > 100' > /dev/null || echo "::warning::The AI could not make its own box. Look at the answer above."
+          G=$(curl -sS -m 30 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"get","url":"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"}')
+          echo "$G" | jq -c '{ok, type, games: (.body.events | length)}'

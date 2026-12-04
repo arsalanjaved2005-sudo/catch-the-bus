@@ -1,0 +1,34 @@
+// Run: node --test test/   (no internet needed)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readMade, make } from '../src/make.js';
+
+test('reads what the AI made', () => {
+  const m = readMade('TITLE: GPA **calc**\nEMOJI: 🎓\nSIZE: 2 3\nSAY: I made a GPA calculator.\n<<<HTML\n```html\n<html><body><div id="a">hi</div><script>1</script></body></html>\n```\nHTML>>>');
+  assert.equal(m.title, 'GPA calc'); assert.equal(m.w, 2); assert.equal(m.h, 3);
+  assert.equal(m.html, '<div id="a">hi</div><script>1</script>');
+});
+test('no code means null', () => assert.equal(readMade('SAY: hi'), null));
+
+test('make asks Claude with web search, and resumes a paused turn', async () => {
+  const calls = [];
+  const reply = (content, stop_reason = 'end_turn') => ({ content, stop_reason, usage: {} });
+  const answers = [
+    reply([{ type: 'server_tool_use', name: 'web_search', id: 's1', input: { query: 'coding courses near Seattle' } }], 'pause_turn'),
+    reply([{ type: 'text', text: 'TITLE: Courses near me\nEMOJI: 📚\nSIZE: 4 2\nSAY: I looked up courses near you.\n<<<HTML\n<ul><li>Code camp</li></ul>\nHTML>>>' }])
+  ];
+  const stream = p => { calls.push(p); return { finalMessage: async () => answers.shift() }; };
+  const client = { messages: { stream }, beta: { messages: { stream } } };
+  const r = await make({ mode: 'box', what: 'courses near me', where: { lat: 47.65, lon: -122.3, tz: 'America/Los_Angeles' }, look: { theme: 'pulse', dark: true } }, {}, client);
+  assert.equal(r.status, 200);
+  assert.equal(r.data.title, 'Courses near me');
+  assert.match(r.data.html, /Code camp/);
+  assert.equal(r.data.searched, 1);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].model, 'claude-opus-5-5');
+  assert.deepEqual(calls[0].fallbacks, 'default');
+  assert.equal(calls[0].tools[0].type, 'web_search_20260209');
+  assert.equal(calls[0].tools[0].user_location.timezone, 'America/Los_Angeles');
+  assert.match(calls[0].messages[0].content, /lat 47\.65/);
+  assert.equal(calls[1].messages[1].role, 'assistant');
+});
