@@ -32,8 +32,11 @@ export function parseNews(xml, max = 8) {
     const date = strip(tag(b, 'pubDate') || tag(b, 'published') || tag(b, 'updated') || tag(b, 'dc:date'));
     const t = Date.parse(date);
     const about = strip(tag(b, 'description') || tag(b, 'summary')).slice(0, 220);
+    // A picture for the post: media tags, an image enclosure, or the first <img> in the text (Pinterest, blogs)
+    const pic = (b.match(/<media:(?:thumbnail|content)[^>]+url="([^"]+)"/i) || b.match(/<enclosure[^>]+url="([^"]+\.(?:jpe?g|png|gif|webp)[^"]*)"/i) || unent(b).match(/<img[^>]+src="([^"]+)"/i) || [])[1];
+    const img = pic && /^https:\/\//.test(unent(pic)) ? unent(pic).slice(0, 500) : '';
     if (!title || !/^https?:\/\//.test(link)) continue;
-    out.push({ title: title.slice(0, 200), link: link.slice(0, 500), when: Number.isFinite(t) ? new Date(t).toISOString() : '', about });
+    out.push({ title: title.slice(0, 200), link: link.slice(0, 500), when: Number.isFinite(t) ? new Date(t).toISOString() : '', about, ...(img && { img }) });
     if (out.length >= max) break;
   }
   return out;

@@ -96,9 +96,9 @@
   // ======================================================================
   // Updates: any YouTube channel, subreddit, blog, podcast or news site
   // ======================================================================
-  const FEEDS = [['🚀 NASA on YouTube', 'https://www.youtube.com/@NASA'], ['🧪 Veritasium', 'https://www.youtube.com/@veritasium'], ['🎙️ NPR podcast', 'https://feeds.npr.org/510289/podcast.xml'], ['📰 UW News', 'https://www.washington.edu/news/']];
+  const FEEDS = [['🚀 NASA on YouTube', 'https://www.youtube.com/@NASA'], ['🧪 Veritasium', 'https://www.youtube.com/@veritasium'], ['🎙️ NPR podcast', 'https://feeds.npr.org/510289/podcast.xml'], ['📰 UW News', 'https://www.washington.edu/news/'], ['📌 Pinterest ideas', 'https://www.pinterest.com/pinterest/']];
   const site = u => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-  const icon = u => /youtube/.test(site(u)) ? '▶️' : /reddit/.test(site(u)) ? '💬' : /podcast|feeds\.|anchor|spotify/.test(u) ? '🎙️' : '📰';
+  const icon = u => /youtube/.test(site(u)) ? '▶️' : /reddit/.test(site(u)) ? '💬' : /pinterest/.test(site(u)) ? '📌' : /podcast|feeds\.|anchor|spotify/.test(u) ? '🎙️' : '📰';
   add('feed', {
     mount(el, x, scr) {
       const { t, head, body } = shell(el, '<span class="msIc">📰</span>');
@@ -112,7 +112,7 @@
       const isLink = v => /^https?:\/\/|^[\w-]+(\.[\w-]+)+(\/|$)/i.test(v) && !/\s/.test(v);
       const setup = () => {
         head.textContent = '';
-        body.innerHTML = `<p class="gAsk msAsk">Type a topic, like <b>La Liga</b>, or paste a YouTube, blog or podcast link.</p>
+        body.innerHTML = `<p class="gAsk msAsk">Type a topic, like <b>La Liga</b>, or paste a YouTube, Pinterest, blog or podcast link.</p>
           <form class="gGuess pdLink msLink" autocomplete="off"><input placeholder="Topic or link" aria-label="Topic or link"><button type="submit">Show</button></form>
           ${err ? `<p class="msErr">${E(err)}</p>` : ''}<div class="chipRow">${FEEDS.map(([l, u]) => `<button type="button" data-u="${E(u)}">${E(l)}</button>`).join('')}</div>`;
         keepIn(body);
@@ -123,7 +123,9 @@
         head.textContent = label;
         if (!xx().title) t.textContent = d.name || label;
         const it = d.items.slice(0, 4);
-        body.innerHTML = `<div class="gList">${it.map((n, i) => `<a class="gItem pdNews1${i ? '' : ' pdTop'}" href="${E(n.link)}" target="_blank" rel="noopener"><span class="pdTx"><b>${E(n.title)}</b><small>${n.when ? ago(Date.parse(n.when)) : ''}${n.when && site(n.link) && !/bing|google/.test(site(n.link)) && label === 'News' ? ' · ' + E(site(n.link)) : ''}</small></span><span class="pdGo">›</span></a>`).join('')}</div>${scr.mode === 'edit' ? '<div class="chipRow"><button type="button" class="msChange">Change</button></div>' : ''}`;
+        // Pinterest is pictures: show a photo grid instead of a list
+        const pins = /pinterest/.test(label) && it.every(n => n.img);
+        body.innerHTML = pins ? `<div class="msPins">${it.map(n => `<a href="${E(n.link)}" target="_blank" rel="noopener"><img alt="${E(n.title)}" src="${E(n.img)}" loading="lazy"></a>`).join('')}</div>${scr.mode === 'edit' ? '<div class="chipRow"><button type="button" class="msChange">Change</button></div>' : ''}` : `<div class="gList">${it.map((n, i) => `<a class="gItem pdNews1${i ? '' : ' pdTop'}" href="${E(n.link)}" target="_blank" rel="noopener"><span class="pdTx"><b>${E(n.title)}</b><small>${n.when ? ago(Date.parse(n.when)) : ''}${n.when && site(n.link) && !/bing|google/.test(site(n.link)) && label === 'News' ? ' · ' + E(site(n.link)) : ''}</small></span><span class="pdGo">›</span></a>`).join('')}</div>${scr.mode === 'edit' ? '<div class="chipRow"><button type="button" class="msChange">Change</button></div>' : ''}`;
         body.querySelectorAll('a').forEach(a => a.addEventListener('click', stop));
         on(body, '.msChange', () => { setIt('url', ''); setIt('q', ''); err = ''; setup(); });
         if (it[0]) PD.extra[x.id] = `Newest from ${d.name || label}: ${it[0].title}`;
@@ -154,7 +156,7 @@
       const off = every(load, 15 * MIN);
       return { update(xx2) { t.textContent = xx2.title || 'Updates'; if ((xx2.url || '') + '|' + (String(xx2.q || '').trim() || String(xx2.title || '').trim()) !== cur) load(); }, destroy() { dead = true; off(); delete PD.extra[x.id]; } };
     }
-  }, { name: 'Updates', e: '📺', d: 'News on any topic, or YouTube, blogs, podcasts', minCols: 2, fields: [['title', 'Title'], ['q', 'Topic (like La Liga)'], ['url', 'Or a link (YouTube, blog, podcast)']] }, { title: '', q: '', url: '' }, 4);
+  }, { name: 'Updates', e: '📺', d: 'News on any topic, or YouTube, Pinterest, blogs, podcasts', minCols: 2, fields: [['title', 'Title'], ['q', 'Topic (like La Liga)'], ['url', 'Or a link (YouTube, Pinterest, blog, podcast)']] }, { title: '', q: '', url: '' }, 4);
 
   // ======================================================================
   // Sports scores

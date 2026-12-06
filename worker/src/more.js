@@ -24,6 +24,8 @@ export function publicUrl(raw) {
 export function feedUrlFor(u) {
   const h = u.hostname.replace(/^(www|m|old|new)\./, '');
   if (h === 'reddit.com') { const m = u.pathname.match(/^\/(r|u|user)\/[\w-]+/); return m ? `https://www.reddit.com${m[0]}/.rss` : 'https://www.reddit.com/.rss'; }
+  // Pinterest: a profile -> /name/feed.rss, a board -> /name/board.rss (any country site, e.g. pinterest.ca)
+  if (/^pinterest\.[a-z.]+$/.test(h)) { const [, who, board] = u.pathname.split('/'); if (who && !/\.rss$/.test(u.pathname)) return `https://www.pinterest.com/${who}/${board || 'feed'}.rss`; }
   if (h === 'youtube.com') {
     const ch = u.pathname.match(/^\/channel\/(UC[\w-]{20,})/); if (ch) return `https://www.youtube.com/feeds/videos.xml?channel_id=${ch[1]}`;
     const pl = u.searchParams.get('list'); if (pl) return `https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(pl)}`;
