@@ -1,5 +1,6 @@
 name: tmp check make timing
 on:
+  workflow_dispatch:
   push:
     branches: ['claude/project-thread-mn6ln5']
 jobs:
