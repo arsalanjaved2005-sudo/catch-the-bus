@@ -352,6 +352,7 @@ export default {
       const r = kind === 'make' ? await make(body, env, client) : kind === 'ask' ? await ask(body, env, client) : kind === 'design' ? await design(body, env, client) : kind === 'today' ? await today(body, env, client) : kind === 'store' ? await store(body, env, client) : await build(body, env, client);
       return json({ ...r.data, left: lim.left }, r.status, h);
     } catch (e) {
+      console.error(kind, e.status || '', String(e.message || e).slice(0, 300)); // shows in Cloudflare's Logs, so a failure can be traced later
       if (e instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 503, h);
       if (e instanceof Anthropic.AuthenticationError) return json({ error: 'not_set_up' }, 503, h);
       if (e instanceof Anthropic.APIError) return json({ error: /credit balance/i.test(e.message) ? 'no_credit' : 'ai_error', status: e.status }, 502, h);
