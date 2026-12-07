@@ -83,7 +83,7 @@ function where(w) {
   return parts.length ? `The student is near: ${parts.join(', ')}.` : '';
 }
 
-export async function make(body, env, client, progress = () => {}) {
+export async function make(body, env, client) {
   const mode = body.mode === 'page' ? 'page' : 'box';
   const what = clip(body.what, 1200).trim();
   const old = clip(body.html, 60000);
@@ -129,18 +129,10 @@ export async function make(body, env, client, progress = () => {}) {
   };
   // Opus/Sonnet 5.5: if a safety check declines, the API quietly tries a fallback model in the same call.
   const fb = /^claude-(opus|sonnet|fable)-/.test(params.model) && env.CODE_FALLBACKS !== 'off';
-  let wrote = 0, said = 0;
-  const run = p => {
-    const s = fb ? client.beta.messages.stream({ ...p, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }) : client.messages.stream(p);
-    s.on('streamEvent', ev => {
-      if (ev.type === 'content_block_start' && ev.content_block?.type === 'server_tool_use') progress(ev.content_block.name === 'web_search' ? 'Looking things up on the web…' : 'Reading a web page…');
-      if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') {
-        wrote += (ev.delta.text.match(/\n/g) || []).length;
-        if (Date.now() - said > 1500) { said = Date.now(); progress(`Writing the code… ${wrote} lines so far`); }
-      }
-    });
-    return s.finalMessage();
-  };
+  // Not streamed: reading a stream token by token costs the Worker CPU time, and Cloudflare stops Workers that use too much.
+  const run = p => fb
+    ? client.beta.messages.create({ ...p, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+    : client.messages.create(p);
 
   let searched = 0;
   const count = r => { let n = 0; for (const b of r.content || []) if (b.type === 'server_tool_use' && b.name === 'web_search') n++; searched += Math.max(n, Number(r.usage?.server_tool_use?.web_search_requests) || 0); };

@@ -1,16 +1,26 @@
-name: tmp read worker analytics
+name: tmp check make without streaming
 on:
   workflow_dispatch:
 jobs:
   t:
     runs-on: ubuntu-latest
     steps:
-      - env:
-          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: worker
+      - working-directory: worker
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          Q='query($a:String!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:500,filter:{scriptName:"app-builder-ai",datetime_geq:"2026-12-04T00:00:00Z",datetime_leq:"2026-12-07T20:10:00Z"},orderBy:[date_ASC]){sum{requests errors subrequests}quantiles{cpuTimeP50 cpuTimeP99}dimensions{date status}}}}}'
-          jq -n --arg q "$Q" --arg a "$ACC" '{query:$q,variables:{a:$a}}' > q.json
-          curl -sS https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CF" -H 'Content-Type: application/json' --data @q.json | jq -c '.errors, (.data.viewer.accounts[0].workersInvocationsAdaptive[]? | {t:.dimensions.date,s:.dimensions.status,n:.sum.requests,e:.sum.errors,sub:.sum.subrequests,cpu50:.quantiles.cpuTimeP50,cpu99:.quantiles.cpuTimeP99})'
-          curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/account-settings" -H "Authorization: Bearer $CF" | jq -c '.result // .errors'
-          curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/app-builder-ai/settings" -H "Authorization: Bearer $CF" | jq -c '.result | {usage_model, limits, observability}'
+          printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY" > .dev.vars
+          npx wrangler dev --port 8787 > dev.log 2>&1 &
+          for i in $(seq 1 30); do curl -s localhost:8787/ && break; sleep 2; done; echo
+          H='<style>body{margin:0;padding:14px}textarea{width:100%;height:160px}</style><h3>Memo</h3><textarea id="m"></textarea><button id="s">Save</button><script>const m=document.getElementById("m");m.value=(box.data&&box.data.t)||"";document.getElementById("s").onclick=()=>box.save({t:m.value});</script>'
+          jq -n --arg h "$H" '{device:"tmp-check",mode:"box",what:"a memo box",html:$h,change:"switch your document to upload a pdf file instead of writing everything",appName:"Check",look:{theme:"pulse",dark:true},w:4,h:2}' > b.json
+          curl -sS -m 300 -o r.json -w 'edit: HTTP %{http_code} in %{time_total}s\n' -X POST localhost:8787/make -H 'Content-Type: application/json' --data @b.json
+          jq -c '{error, title, reply, n: (.html | length), pdf: (.html | test("readPdf"))}' r.json
+          curl -sS -m 300 -o r2.json -w 'new: HTTP %{http_code} in %{time_total}s\n' -X POST localhost:8787/make -H 'Content-Type: application/json' -d '{"device":"tmp-check","mode":"box","what":"a tiny tip calculator","appName":"Check","look":{"theme":"pulse","dark":true}}'
+          jq -c '{error, title, n: (.html | length)}' r2.json
+          rm .dev.vars; grep -iE "error|model" dev.log | tail -5
