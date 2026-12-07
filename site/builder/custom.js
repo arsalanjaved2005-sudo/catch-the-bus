@@ -23,11 +23,12 @@
   const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob: https:; media-src data: blob: https:; connect-src 'none'; form-action 'none'";
   function bridge(id, data, size, page) {
     return `(function(){var ID=${JSON.stringify(id)},P=parent,n=0,wait={};
-function send(t,d){return new Promise(function(ok,no){var k=++n;wait[k]={ok:ok,no:no};P.postMessage({cx:ID,t:t,k:k,d:d},'*');setTimeout(function(){if(wait[k]){delete wait[k];no(new Error('No answer'))}},45000)})}
+function send(t,d,ms){return new Promise(function(ok,no){var k=++n;wait[k]={ok:ok,no:no};P.postMessage({cx:ID,t:t,k:k,d:d},'*');setTimeout(function(){if(wait[k]){delete wait[k];no(new Error('No answer'))}},ms||45000)})}
 addEventListener('message',function(e){var m=e.data;if(!m||m.cxr==null||e.source!==P)return;var w=wait[m.cxr];if(!w)return;delete wait[m.cxr];m.ok?w.ok(m.data):w.no(new Error(m.err||'Could not get it'))});
 var sv=null;window.box={data:${JSON.stringify(data || {}).replace(/</g, '\\u003c')},size:${JSON.stringify(size)},page:${page ? 'true' : 'false'},
 save:function(o){this.data=o;clearTimeout(sv);sv=setTimeout(function(){P.postMessage({cx:ID,t:'save',d:o},'*')},200)},
-where:function(){return send('where')},get:function(u){return send('get',String(u))},feed:function(k,o){return send('feed',{kind:k,opts:o||{}})},ask:function(q){return send('ask',String(q))}};
+where:function(){return send('where')},get:function(u){return send('get',String(u))},feed:function(k,o){return send('feed',{kind:k,opts:o||{}})},ask:function(q){return send('ask',String(q))},
+readPdf:function(f){return new Promise(function(ok,no){if(!f||!/pdf$/i.test(f.type||f.name))return no(new Error('Pick a PDF file'));if(f.size>4e6)return no(new Error('That PDF is too big (4 MB max)'));var r=new FileReader();r.onload=function(){ok(send('pdf',r.result,130000))};r.onerror=function(){no(new Error('Could not open that file'))};r.readAsDataURL(f)})}};
 var errs=0;function report(m){if(errs++<3)P.postMessage({cx:ID,t:'err',d:String(m).slice(0,300)},'*')}
 addEventListener('error',function(e){if(e.target&&e.target!==window&&e.target.tagName)return;report((e.message||'Something broke')+(e.lineno?' (line '+(e.lineno-1)+')':''))},true);
 addEventListener('unhandledrejection',function(e){var r=e.reason;if(r&&/No answer|Could not get|limit|offline/i.test(r.message||''))return;report('Promise: '+(r&&r.message||r))});
@@ -73,7 +74,7 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
       let d = {}; try { d = await r.json(); } catch {}
       if (!r.ok) throw Object.assign(new Error(d.error || 'http'), { code: d.error || 'http' });
       return d;
-    } catch (e) { if (!e.code) e.code = 'offline'; throw e; } finally { clearTimeout(t); }
+    } catch (e) { if (!e.code) e.code = e.name === 'AbortError' ? 'slow' : 'offline'; throw e; } finally { clearTimeout(t); }
   };
   addEventListener('message', async e => {
     const f = frames.get(e.source), m = e.data;
@@ -92,12 +93,13 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
         const d = await aiPost('/feed', { kind: k, team: o.team, topic: o.topic, q: o.q, symbols: o.symbols, range: o.range, what: o.what, link: o.url || o.link });
         return reply(true, d);
       }
+      if (m.t === 'pdf') return reply(true, (await aiPost('/ask', { pdf: String(m.d), appName: state ? state.name : '' }, 125000)).answer);
       if (m.t === 'ask') {
         if (f.scr && f.scr.mode === 'edit') return reply(true, 'The AI answers here when you try your app.');
         const a = typeof AI !== 'undefined' && AI.ask ? await AI.ask('Answer the question in a friendly, short way for a kid.', String(m.d).slice(0, 400)) : 'The AI is not on here.';
         return reply(true, a);
       }
-    } catch (err) { reply(false, null, err.code === 'limit' ? 'limit: try again tomorrow' : 'offline'); }
+    } catch (err) { reply(false, null, err.code === 'limit' ? 'limit: try again tomorrow' : err.code === 'too_big' ? 'That file is too big' : 'offline'); }
   });
 
   // ----- the box type -----
@@ -229,7 +231,7 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
           look: { theme: state.theme, dark: !!L.dark, accent: L.accent },
           where: { ...(place || {}), tz },
           history: state.chat.slice(-5).map(m => ({ who: m.who.split(' ')[0], text: m.text }))
-        }, 170000);
+        }, 300000); // the Worker may take 150s and retry once, so wait longer than that
         if (typeof d.left === 'number') Custom.left = d.left;
         busy.delete(x.id);
         const xx = fx(x.id);
@@ -255,11 +257,20 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
         if (isNew && xx) removeNew(xx); else render();
         if (e.code === 'limit') say("You've made all your own boxes for today. Tomorrow you get more! Ready-made boxes from ➕ Add still work.", 'bot miss');
         else if (e.code === 'not_set_up') say("Making your own box isn't switched on yet.", 'bot miss');
-        else say("I couldn't finish that one (the internet or the AI was too slow). Try again in a minute.", 'bot miss');
+        else say(MISS[e.code] || MISS.ai_error, 'bot miss');
         paintHow();
         return false;
       }
     }
+  };
+  // Say what really went wrong, so "too slow" isn't blamed for everything.
+  const MISS = {
+    slow: 'The AI took too long on that one. Try again, or ask for a smaller change.',
+    offline: "I couldn't reach the AI. Check the internet and try again.",
+    busy: 'The AI is very busy right now. Try again in a minute.',
+    ai_error: 'The AI had a hiccup. Try again in a minute.',
+    no_credit: "The AI is switched off for now (its account needs topping up). Ready-made boxes from ➕ Add still work.",
+    too_big: 'That box is too big for me to change. Try making a new, smaller box.'
   };
   function removeNew(x) {
     // take the waiting box back out (and its page, if we made one for it)

@@ -32,10 +32,11 @@ SIZE: a BOX fills the box's frame exactly: set html,body{height:100%} and lay ou
 A PAGE fills a whole phone screen (about 390 x 760): design the full screen top to bottom, with a header, sections and real content; it may scroll. Make it look stunning, like a designed slide or landing screen.
 
 HELPERS (already on the page as window.box):
-- box.data: what this box saved last time on this phone (an object, {} at first). box.save(obj): keeps it on this phone (scores, ticks, notes).
+- box.data: what this box saved last time on this phone (an object, {} at first). box.save(obj): keeps it on this phone (scores, ticks, notes) Up to about 90 KB; never save files or images in it.
 - await box.where(): the person's location {lat, lon, city} (asks permission; may return null, then use a default and say so).
 - await box.get(url): fetch fresh data from a PUBLIC https address that needs no key (JSON comes back parsed; text/XML/RSS comes back as a string). Use it to refresh live data, e.g. every 1 to 5 minutes with setInterval. Throws if it fails: catch it and keep showing the last data with a small "couldn't refresh" note.
 - await box.feed(kind, opts): the builder's own live feeds: ("sports", {team}) live scores (team keys like "seahawks", "nba", "epl", "barcelona", "realmadrid", "lakers", "india" cricket; returns {name, live, games:[{home,away,hs,as,state,when,text}]}), ("news", {topic}) headlines, ("topic", {q}) news about any topic, ("prices", {symbols:["AAPL","BTC"]}) stock/crypto prices, ("daily", {what:"word"|"quote"|"space"}).
+- await box.readPdf(file): give it a File from an <input type="file" accept="application/pdf">; returns the PDF's text as a string (an AI reads it, takes 5 to 60 seconds, so show "Reading…"). A box can NOT display or embed a PDF itself, so show the text (and save the text with box.save, never the file).
 - await box.ask(question): asks a small AI and returns its answer as text (uses the person's daily AI answers, so only on a button press).
 - box.size: {w, h} of the frame in squares, box.page: true when this is a whole page.
 
