@@ -1,0 +1,14 @@
+name: tmp check make timing
+on:
+  push:
+    branches: ['claude/project-thread-mn6ln5']
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          URL=https://app-builder-ai.arsalanjaved2005.workers.dev
+          H='<style>body{font-family:var(--font);background:var(--card);color:var(--ink);margin:0;padding:14px}textarea{width:100%;height:160px;border-radius:14px;padding:10px}</style><h3>📝 Memo</h3><textarea id="m" placeholder="Write your memo"></textarea><button id="s">Save</button><script>const m=document.getElementById("m");m.value=(box.data&&box.data.t)||"";document.getElementById("s").onclick=()=>box.save({t:m.value});</script>'
+          jq -n --arg h "$H" '{device:"tmp-check-timing",mode:"box",what:"a memo box to write a document",html:$h,change:"switch your document to upload a pdf file instead of writing everything",appName:"Check",look:{theme:"pulse",dark:true},w:4,h:2}' > b.json
+          time curl -sS -m 300 -o r.json -w 'HTTP %{http_code} in %{time_total}s\n' -X POST "$URL/make" -H 'Content-Type: application/json' -H 'Origin: https://arsalanjaved2005-sudo.github.io' --data @b.json || true
+          jq -c '{error, status, title, reply, searched, n: (.html | length)}' r.json || cat r.json
