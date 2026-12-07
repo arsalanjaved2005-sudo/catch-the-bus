@@ -9,6 +9,8 @@ jobs:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          Q='query($a:String!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:200,filter:{scriptName:"app-builder-ai",datetime_geq:"2026-12-07T19:25:00Z",datetime_leq:"2026-12-07T19:50:00Z"},orderBy:[datetimeMinute_ASC]){sum{requests errors subrequests}quantiles{wallTimeP50 wallTimeP99}dimensions{datetimeMinute status}}}}}'
+          Q='query($a:String!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:500,filter:{scriptName:"app-builder-ai",datetime_geq:"2026-12-04T00:00:00Z",datetime_leq:"2026-12-07T20:10:00Z"},orderBy:[date_ASC]){sum{requests errors subrequests}quantiles{cpuTimeP50 cpuTimeP99}dimensions{date status}}}}}'
           jq -n --arg q "$Q" --arg a "$ACC" '{query:$q,variables:{a:$a}}' > q.json
-          curl -sS https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CF" -H 'Content-Type: application/json' --data @q.json | jq -c '.errors, (.data.viewer.accounts[0].workersInvocationsAdaptive[]? | {t:.dimensions.datetimeMinute,s:.dimensions.status,n:.sum.requests,e:.sum.errors,sub:.sum.subrequests,wall50:.quantiles.wallTimeP50,wall99:.quantiles.wallTimeP99})'
+          curl -sS https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CF" -H 'Content-Type: application/json' --data @q.json | jq -c '.errors, (.data.viewer.accounts[0].workersInvocationsAdaptive[]? | {t:.dimensions.date,s:.dimensions.status,n:.sum.requests,e:.sum.errors,sub:.sum.subrequests,cpu50:.quantiles.cpuTimeP50,cpu99:.quantiles.cpuTimeP99})'
+          curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/account-settings" -H "Authorization: Bearer $CF" | jq -c '.result // .errors'
+          curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/app-builder-ai/settings" -H "Authorization: Bearer $CF" | jq -c '.result | {usage_model, limits, observability}'

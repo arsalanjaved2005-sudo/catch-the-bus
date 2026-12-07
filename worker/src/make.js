@@ -83,7 +83,7 @@ function where(w) {
   return parts.length ? `The student is near: ${parts.join(', ')}.` : '';
 }
 
-export async function make(body, env, client) {
+export async function make(body, env, client, progress = () => {}) {
   const mode = body.mode === 'page' ? 'page' : 'box';
   const what = clip(body.what, 1200).trim();
   const old = clip(body.html, 60000);
@@ -117,8 +117,10 @@ export async function make(body, env, client) {
   const tz = body.where && /^[A-Za-z_]+\/[A-Za-z_\/-]+$/.test(String(body.where.tz || '')) ? String(body.where.tz) : '';
   if (tools.length && tz) tools[0].user_location = { type: 'approximate', timezone: tz };
 
+  // Small changes to a box that's there go to a faster model; new boxes, fixes and look-ups get the strongest one.
+  const small = old && change && !needsWeb && old.length < 20000;
   const params = {
-    model: env.CODE_MODEL || 'claude-opus-5-5',
+    model: (small && env.EDIT_MODEL) || env.CODE_MODEL || 'claude-opus-5-5',
     max_tokens: 24000,
     system: [{ type: 'text', text: MAKE_SYSTEM, cache_control: { type: 'ephemeral' } }],
     output_config: { effort: env.CODE_EFFORT || 'low' },
@@ -127,9 +129,18 @@ export async function make(body, env, client) {
   };
   // Opus/Sonnet 5.5: if a safety check declines, the API quietly tries a fallback model in the same call.
   const fb = /^claude-(opus|sonnet|fable)-/.test(params.model) && env.CODE_FALLBACKS !== 'off';
-  const run = p => fb
-    ? client.beta.messages.stream({ ...p, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage()
-    : client.messages.stream(p).finalMessage();
+  let wrote = 0, said = 0;
+  const run = p => {
+    const s = fb ? client.beta.messages.stream({ ...p, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }) : client.messages.stream(p);
+    s.on('streamEvent', ev => {
+      if (ev.type === 'content_block_start' && ev.content_block?.type === 'server_tool_use') progress(ev.content_block.name === 'web_search' ? 'Looking things up on the web…' : 'Reading a web page…');
+      if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') {
+        wrote += (ev.delta.text.match(/\n/g) || []).length;
+        if (Date.now() - said > 1500) { said = Date.now(); progress(`Writing the code… ${wrote} lines so far`); }
+      }
+    });
+    return s.finalMessage();
+  };
 
   let searched = 0;
   const count = r => { let n = 0; for (const b of r.content || []) if (b.type === 'server_tool_use' && b.name === 'web_search') n++; searched += Math.max(n, Number(r.usage?.server_tool_use?.web_search_requests) || 0); };

@@ -15,6 +15,7 @@
   const ROW = 150, GAP = 10;                 // a box row is about this tall in the sandbox
   const errs = new Map();                    // box id -> the last error its code showed (not saved)
   const busy = new Set();                    // box ids the AI is working on right now
+  const steps = new Map();                   // box id -> what the AI is doing right now (streamed from the Worker)
   const frames = new Map();                  // iframe window -> { id, scr }
   const inEditor = () => typeof state !== 'undefined' && !!state && typeof editor !== 'undefined';
   const fx = id => (typeof findSec === 'function' && findSec(id)) || null;
@@ -65,13 +66,24 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
       navigator.geolocation.getCurrentPosition(p => { lastPlace = { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), city: '' }; ok(lastPlace); }, () => ok(null), { timeout: 9000, maximumAge: 600000 });
     });
   }
-  const aiPost = async (path, body, ms = 30000) => {
+  const aiPost = async (path, body, ms = 30000, onStep) => {
     const url = String(window.AI_URL || '').replace(/\/+$/, ''); if (!url) throw Object.assign(new Error('off'), { code: 'off' });
     const dev = (typeof AI !== 'undefined' && AI.device) || 'anon';
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
     try {
       const r = await fetch(url + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ device: dev, ...body }), signal: ctl.signal });
-      let d = {}; try { d = await r.json(); } catch {}
+      let d = {};
+      if (onStep && /ndjson/.test(r.headers.get('Content-Type') || '')) {
+        // one JSON line per step, the last line is the answer
+        const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+        for (;;) {
+          const { value, done } = await rd.read(); if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split('\n'); buf = lines.pop();
+          for (const l of lines) { let o; try { o = JSON.parse(l); } catch { continue; } if (o.p) onStep(o.p); else if (Object.keys(o).length) d = o; }
+        }
+        if (d.error) throw Object.assign(new Error(d.error), { code: d.error });
+      } else { try { d = await r.json(); } catch {} }
       if (!r.ok) throw Object.assign(new Error(d.error || 'http'), { code: d.error || 'http' });
       return d;
     } catch (e) { if (!e.code) e.code = e.name === 'AbortError' ? 'slow' : 'offline'; throw e; } finally { clearTimeout(t); }
@@ -117,7 +129,7 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
           el.classList.toggle('cxBusy', making); el.classList.toggle('cxFull', !!x.full);
           wait.hidden = !(making || !x.html);
           wait.querySelector('b').textContent = making ? (x.html ? 'Changing it…' : x.full ? 'Designing your page…' : 'Making your box…') : 'Nothing here yet';
-          wait.querySelector('small').textContent = making ? (x.web ? 'Looking things up and writing the code. This can take up to a minute.' : 'Writing the code. This takes a few seconds.') : 'Tell the AI helper what this box should do.';
+          wait.querySelector('small').textContent = making ? steps.get(x.id) || (x.web ? 'Looking things up and writing the code. This can take up to a minute.' : 'Writing the code. This takes a few seconds.') : 'Tell the AI helper what this box should do.';
           size();
           if (k !== key) { key = k; if (x.html) { ifr.srcdoc = doc(x, scr, L); errs.delete(x.id); } else ifr.removeAttribute('srcdoc'); }
           frames.set(ifr.contentWindow, { id: x.id, scr, inst });
@@ -223,17 +235,21 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
       const place = wantsPlace ? await where() : null;
       const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })();
       const L = lookVars(editor);
+      const step = t => { steps.set(x.id, t); for (const f of frames.values()) if (f.id === x.id) f.inst.update(fx(x.id) || x); };
+      const req = {
+        mode: x.full ? 'page' : 'box', what: x.what || text, html: isNew ? '' : prev.html,
+        change: opts.change || '', error: opts.error || '', refresh: !!opts.refresh,
+        w: x.w || 4, h: x.ht || 2, appName: state.name,
+        look: { theme: state.theme, dark: !!L.dark, accent: L.accent },
+        where: { ...(place || {}), tz },
+        history: state.chat.slice(-5).map(m => ({ who: m.who.split(' ')[0], text: m.text })), stream: true
+      };
       try {
-        const d = await aiPost('/make', {
-          mode: x.full ? 'page' : 'box', what: x.what || text, html: isNew ? '' : prev.html,
-          change: opts.change || '', error: opts.error || '', refresh: !!opts.refresh,
-          w: x.w || 4, h: x.ht || 2, appName: state.name,
-          look: { theme: state.theme, dark: !!L.dark, accent: L.accent },
-          where: { ...(place || {}), tz },
-          history: state.chat.slice(-5).map(m => ({ who: m.who.split(' ')[0], text: m.text }))
-        }, 300000); // the Worker may take 150s and retry once, so wait longer than that
+        const go = () => aiPost('/make', req, 300000, step); // the Worker may take 150s and retry once, so wait longer than that
+        // one quiet retry when the AI was busy or the line dropped, before telling the person
+        const d = await go().catch(e => ['busy', 'ai_error', 'offline'].includes(e.code) ? (step('The AI was busy, trying again…'), new Promise(ok => setTimeout(ok, 3000)).then(go)) : Promise.reject(e));
         if (typeof d.left === 'number') Custom.left = d.left;
-        busy.delete(x.id);
+        busy.delete(x.id); steps.delete(x.id);
         const xx = fx(x.id);
         if (!xx) return false; // the box was deleted while the AI worked
         if (!d.html) { if (isNew) removeNew(xx); else render(); say(d.reply || "Hmm, that didn't work. Try saying it another way.", 'bot miss'); paintHow(); return false; }
@@ -252,7 +268,7 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
         markDid && markDid('ai'); paintHow();
         return true;
       } catch (e) {
-        busy.delete(x.id);
+        busy.delete(x.id); steps.delete(x.id);
         const xx = fx(x.id);
         if (isNew && xx) removeNew(xx); else render();
         if (e.code === 'limit') say("You've made all your own boxes for today. Tomorrow you get more! Ready-made boxes from ➕ Add still work.", 'bot miss');

@@ -301,7 +301,7 @@ async function today(body, env, client) {
 export { Room };
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const h = cors(req, env);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
@@ -348,15 +348,32 @@ export default {
     if (!lim.ok) return json({ error: 'limit', left: 0 }, 429, h);
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: kind === 'make' ? 150000 : body.pdf ? 110000 : 45000 });
+    // A make streams one JSON line per step ({p: "what I'm doing"}) and then the answer, so phones see progress and keep the line open.
+    if (kind === 'make' && body.stream) {
+      const { readable, writable } = new TransformStream(), w = writable.getWriter(), enc = new TextEncoder();
+      const put = o => w.write(enc.encode(JSON.stringify(o) + '\n')).catch(() => {});
+      ctx.waitUntil((async () => {
+        const beat = setInterval(() => put({}), 10000);
+        try { const r = await make(body, env, client, p => put({ p })); await put({ ...r.data, left: lim.left }); }
+        catch (e) { await put(failure(kind, e)); }
+        clearInterval(beat); await w.close().catch(() => {});
+      })());
+      return new Response(readable, { headers: { ...h, 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' } });
+    }
     try {
       const r = kind === 'make' ? await make(body, env, client) : kind === 'ask' ? await ask(body, env, client) : kind === 'design' ? await design(body, env, client) : kind === 'today' ? await today(body, env, client) : kind === 'store' ? await store(body, env, client) : await build(body, env, client);
       return json({ ...r.data, left: lim.left }, r.status, h);
     } catch (e) {
-      console.error(kind, e.status || '', String(e.message || e).slice(0, 300)); // shows in Cloudflare's Logs, so a failure can be traced later
-      if (e instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 503, h);
-      if (e instanceof Anthropic.AuthenticationError) return json({ error: 'not_set_up' }, 503, h);
-      if (e instanceof Anthropic.APIError) return json({ error: /credit balance/i.test(e.message) ? 'no_credit' : 'ai_error', status: e.status }, 502, h);
-      return json({ error: 'offline' }, 502, h);
+      const f = failure(kind, e);
+      return json(f, f.error === 'busy' || f.error === 'not_set_up' ? 503 : 502, h);
     }
   }
 };
+
+function failure(kind, e) {
+  console.error(kind, e.status || '', String(e.message || e).slice(0, 300)); // shows in Cloudflare's Logs, so a failure can be traced later
+  if (e instanceof Anthropic.RateLimitError || e.status === 529) return { error: 'busy' };
+  if (e instanceof Anthropic.AuthenticationError) return { error: 'not_set_up' };
+  if (e instanceof Anthropic.APIError) return { error: /credit balance/i.test(e.message) ? 'no_credit' : 'ai_error', status: e.status };
+  return { error: 'offline' };
+}
