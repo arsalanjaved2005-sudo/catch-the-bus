@@ -62,11 +62,13 @@ function allApps() {
   return all;
 }
 const recentApps = () => Object.values(allApps()).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 4); // newest 4, for "Keep building"
+// before a change, keep a full copy of the app (last 60 only)
 function checkpoint() { undoStack.push(JSON.stringify(state)); if (undoStack.length > 60) undoStack.shift(); }
+// put the last copy back; the chat and step list stay as they are
 function undo() {
   if (!undoStack.length) { toast('Nothing to undo yet.'); return false; }
   const chat = state.chat, steps = state.steps; state = JSON.parse(undoStack.pop()); state.chat = chat; state.steps = steps;
-  if (sel && !findSec(sel)) sel = null;
+  if (sel && !findSec(sel)) sel = null; // the selected box is gone? select nothing
   editor.reset(); render(); save(); return true;
 }
 

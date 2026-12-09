@@ -11,6 +11,7 @@ Status: ✅ approved · ✏️ approved with changes · ⏳ waiting for review
 | 1 | 5–12 | `$`, `esc`, `uid`, `clamp`, `cap`, `coarse`, `TAP`, `KEY` | Small helper tools the whole builder uses | ✅ Dec 9 |
 | 2 | 36–45 | `state`, `sel`, `undoStack`, `justAdded`, `scrById`, `cur`, `home`, `findSec`, `emptySec`, `blankScreen` | Holds your app while you build; finds pages and boxes | ✏️ Dec 9, could be changed |
 | 3 | 47–63 | `save`, `allApps`, `recentApps` | Your app saves itself; your apps show under "Keep building" | ✅ Dec 9 |
+| 4 | 64–72 | `checkpoint`, `undo` | Undo button, Ctrl/Cmd+Z and "undo" take back the last change | ✅ Dec 9 |
 
 ## Notes for later (not built yet)
 
