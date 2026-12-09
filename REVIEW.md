@@ -8,4 +8,8 @@ Status: ✅ approved · ✏️ approved with changes · ⏳ waiting for review
 
 | Batch | Lines | Functions | Feature | Status |
 |---|---|---|---|---|
-| 1 | 5–12 | `$`, `esc`, `uid`, `clamp`, `cap`, `coarse`, `TAP`, `KEY` | Small helper tools the whole builder uses | ⏳ |
+| 1 | 5–12 | `$`, `esc`, `uid`, `clamp`, `cap`, `coarse`, `TAP`, `KEY` | Small helper tools the whole builder uses | ✅ Dec 9 |
+
+## Notes for later (not built yet)
+
+- **Batch 1, `TAP`:** arsalan: the tap tips ("Tap here and tell me what goes in it…") could look better and feel more human. Make them more aesthetic and friendly.

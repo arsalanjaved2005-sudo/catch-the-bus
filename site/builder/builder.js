@@ -1,15 +1,15 @@
 // App Builder (preview): build a phone app one section at a time by saying what goes in each section.
 // The AI helper (worker/ in this repo) turns plain words into changes. When it is off or out of turns,
 // requests are matched to ready-made sections with simple phrase rules instead.
-'use strict';
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const uid = () => Math.random().toString(36).slice(2, 9);
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-const coarse = matchMedia('(pointer:coarse)').matches;
-const TAP = coarse ? 'Tap' : 'Click';
-const KEY = 'sb-apps-v3', OLDKEY = 'sb-app-v2';
+'use strict'; // turn mistakes into visible errors
+const $ = id => document.getElementById(id); // find a page element by id
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); // make typed text safe to show (blocks HTML in names)
+const uid = () => Math.random().toString(36).slice(2, 9); // random 7-letter id for every app, page and box
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)); // keep a number between a and b (box sizes)
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s; // "home" → "Home"
+const coarse = matchMedia('(pointer:coarse)').matches; // true on touch screens
+const TAP = coarse ? 'Tap' : 'Click'; // right word in tips
+const KEY = 'sb-apps-v3', OLDKEY = 'sb-app-v2'; // where apps are saved; old spot gets moved once
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
