@@ -33,14 +33,15 @@ const wOf = x => Math.min(4, Math.max(x.w || 4, MINW[x.type] || 1)), hOf = x => 
 const glow = new Set();
 
 // ---------- Project state ----------
-let state = null, sel = null, undoStack = [];
-const justAdded = new Set();
-const scrById = id => state.screens.find(s => s.id === id);
-const cur = () => scrById(state.cur) || state.screens[0];
-const home = () => state.screens[0];
-const findSec = id => { for (const s of state.screens) { const x = s.sections.find(x => x.id === id); if (x) return x; } return null; };
-const emptySec = () => ({ id: uid(), type: 'empty' });
+let state = null, sel = null, undoStack = []; // your whole app; the selected box; saved copies for undo
+const justAdded = new Set(); // new boxes, so they pop in and scroll into view
+const scrById = id => state.screens.find(s => s.id === id); // find a page by its id
+const cur = () => scrById(state.cur) || state.screens[0]; // the page you're looking at
+const home = () => state.screens[0]; // the first page
+const findSec = id => { for (const s of state.screens) { const x = s.sections.find(x => x.id === id); if (x) return x; } return null; }; // find a box by id, on any page
+const emptySec = () => ({ id: uid(), type: 'empty' }); // a new empty box
 
+// a new page: a name and 2 empty boxes
 function blankScreen(title) { return { id: uid(), title: cap(title || 'Screen ' + (state.screens.length + 1)), sections: [emptySec(), emptySec()] }; }
 let saveT = null;
 function save(now) {
