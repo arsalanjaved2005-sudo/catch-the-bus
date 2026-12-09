@@ -10,8 +10,10 @@ Status: ✅ approved · ✏️ approved with changes · ⏳ waiting for review
 |---|---|---|---|---|
 | 1 | 5–12 | `$`, `esc`, `uid`, `clamp`, `cap`, `coarse`, `TAP`, `KEY` | Small helper tools the whole builder uses | ✅ Dec 9 |
 | 2 | 36–45 | `state`, `sel`, `undoStack`, `justAdded`, `scrById`, `cur`, `home`, `findSec`, `emptySec`, `blankScreen` | Holds your app while you build; finds pages and boxes | ✏️ Dec 9, could be changed |
+| 3 | 47–63 | `save`, `allApps`, `recentApps` | Your app saves itself; your apps show under "Keep building" | ✅ Dec 9 |
 
 ## Notes for later (not built yet)
 
 - **Batch 1, `TAP`:** arsalan: the tap tips ("Tap here and tell me what goes in it…") could look better and feel more human. Make them more aesthetic and friendly.
 - **Batch 2, app memory:** arsalan approved but said it could be changed (no specifics yet). Seen while checking: a new box's blue tool bar sits on top of the box and almost hides it.
+- **Batch 3, app size (to fix):** browser storage is about 5 MB per website, shared by all apps (they're saved together under one key). Photos (~150–300 KB each) fill it after ~15–30; then no app saves. Fix options, best first: keep photos in IndexedDB (hundreds of MB, ~1 day); shrink photos to ~700 px (one line); show a "space used" bar.

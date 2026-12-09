@@ -43,22 +43,25 @@ const emptySec = () => ({ id: uid(), type: 'empty' }); // a new empty box
 
 // a new page: a name and 2 empty boxes
 function blankScreen(title) { return { id: uid(), title: cap(title || 'Screen ' + (state.screens.length + 1)), sections: [emptySec(), emptySec()] }; }
-let saveT = null;
+let saveT = null; // the save timer
+// save your app in this browser; waits 300 ms so fast typing saves once
 function save(now) {
   clearTimeout(saveT);
   const go = () => {
-    if (shared) return;
+    if (shared) return; // a shared link you're just viewing never saves
     try { const all = allApps(); state.id = state.id || uid(); state.at = Date.now(); all[state.id] = state; localStorage.setItem(KEY, JSON.stringify(all)); $('saved').textContent = state.room ? 'Building together' : 'Saved on this device'; window.Together && Together.changed(); }
-    catch { $('saved').textContent = 'Not saved: too big'; toast('This app is too big to save on this device. Try a smaller photo.'); }
+    catch { // storage full (usually big photos): warn instead of failing quietly
+      $('saved').textContent = 'Not saved: too big'; toast('This app is too big to save on this device. Try a smaller photo.'); }
   };
   now ? go() : (saveT = setTimeout(go, 300));
 }
+// read every saved app; moves an app from the old spot once
 function allApps() {
   let all = {}; try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   try { const old = JSON.parse(localStorage.getItem(OLDKEY)); if (old && old.v === 2) { old.id = old.id || uid(); all[old.id] = old; localStorage.setItem(KEY, JSON.stringify(all)); localStorage.removeItem(OLDKEY); } } catch {}
   return all;
 }
-const recentApps = () => Object.values(allApps()).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 4);
+const recentApps = () => Object.values(allApps()).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 4); // newest 4, for "Keep building"
 function checkpoint() { undoStack.push(JSON.stringify(state)); if (undoStack.length > 60) undoStack.shift(); }
 function undo() {
   if (!undoStack.length) { toast('Nothing to undo yet.'); return false; }
