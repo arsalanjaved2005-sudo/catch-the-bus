@@ -73,23 +73,32 @@ function undo() {
 }
 
 // ---------- Live bus data (published by this repo's GitHub job) ----------
+// live buses for every box that needs them
 const Live = {
   data: null, err: false, subs: new Set(), timer: null,
+  // a box signs up; the first one starts loading, then every 2 min
   sub(fn) { this.subs.add(fn); if (!this.timer) { this.load(); this.timer = setInterval(() => this.load(), 120000); } else if (this.data || this.err) setTimeout(fn); return () => this.subs.delete(fn); },
+  // fetch data.json (made by a GitHub job), then tell every box to redraw
   async load() {
     try { const r = await fetch('../data.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; this.data = await r.json(); this.err = false; }
     catch { this.err = true; }
     this.subs.forEach(fn => fn());
   },
+  // how old the data is: "just now", "3 min ago"
   ago() { return this.data ? Math.max(0, Math.round((Date.now() / 1000 - this.data.feedTime) / 60)) : null; },
   agoText() { const a = this.ago(); return a == null ? '' : a < 1 ? 'just now' : a + ' min ago'; },
   buses(route) { const all = this.data ? this.data.buses : []; return route ? all.filter(b => normRoute(b.route) === normRoute(route)) : all; },
+  // all buses, or just one route (above); the busiest route now, 44 if none (below)
   topRoute() { const n = {}; for (const b of this.buses()) n[b.route] = (n[b.route] || 0) + 1; return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || '44'; }
 };
+// "Route 044", "44", "rapid ride 44" all match
 const normRoute = s => String(s || '').toLowerCase().replace(/rapid\s*ride|route|line|\s|-/g, '').replace(/^0+(?=\d)/, '');
-const DOWNTOWN = [47.6062, -122.3321];
+const DOWNTOWN = [47.6062, -122.3321]; // used when we don't know where you are
+// distance between two map points
 function meters(a, b) { const R = 6371e3, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r; const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+// "350 m" or "1.2 mi"
 const distText = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1609).toFixed(1) + ' mi';
+// black or white text, whichever reads better on that colour
 function textOn(hex) { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex || ''); if (!m) return '#fff'; const [r, g, b] = m.slice(1).map(x => parseInt(x, 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111' : '#fff'; }
 
 // ---------- Map tiles ----------
