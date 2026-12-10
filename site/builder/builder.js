@@ -1164,7 +1164,7 @@ async function talk(raw, sketch) {
     done();
     if (e.code === 'limit') { AI.left = 0; say('Your AI helper is resting until tomorrow. I can still add things with simple words, and everything in ➕ Add still works.', 'bot miss'); }
     else if (e.code === 'not_set_up') { AI.off = true; AI.status(); }
-    else say("I'm using my simple helper right now, so try short words like “add a timer”.", 'bot miss');
+    else say(`${e.code === 'busy' ? 'Lots of people are using the AI right now' : 'The AI is slow or can’t be reached right now'}, so I’m using my simple helper. Try again in a minute, or use short words like “add a timer”.`, 'bot miss');
     run(raw, false);
   }
 }
