@@ -170,3 +170,5 @@
 .msBell{display:block;margin:0 12px 8px;width:calc(100% - 24px)}
 .msQuick{margin-bottom:6px}
 .sec:is([data-w="1"],[data-w="2"]) .msOpts{flex-direction:column}
+.msPins{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 14px 12px;border-radius:14px;overflow:hidden}
+.msPins img{width:100%;aspect-ratio:1;object-fit:cover;display:block}

@@ -73,5 +73,8 @@ test('feed links: public sites only, known sites turned into their feeds', () =>
   assert.equal(publicUrl('https://localhost/x'), null);
   assert.equal(publicUrl('https://example.com:8080/x'), null);
   assert.equal(feedUrlFor(publicUrl('reddit.com/r/udub')), 'https://www.reddit.com/r/udub/.rss');
+  assert.equal(feedUrlFor(publicUrl('https://www.pinterest.com/marthastewart/')), 'https://www.pinterest.com/marthastewart/feed.rss');
+  assert.equal(feedUrlFor(publicUrl('pinterest.ca/marthastewart/cakes/')), 'https://www.pinterest.com/marthastewart/cakes.rss');
+  assert.equal(parseNews('<item><title>Cake</title><link>https://www.pinterest.com/pin/1/</link><description>&lt;a href="x"&gt;&lt;img src="https://i.pinimg.com/236x/a.jpg"&gt;&lt;/a&gt;Cake</description></item>')[0].img, 'https://i.pinimg.com/236x/a.jpg');
   assert.equal(feedUrlFor(publicUrl('https://www.youtube.com/channel/UCsooa4yRKGN_zEE8iknghZA')), 'https://www.youtube.com/feeds/videos.xml?channel_id=UCsooa4yRKGN_zEE8iknghZA');
 });
