@@ -1,15 +1,15 @@
 // App Builder (preview): build a phone app one section at a time by saying what goes in each section.
 // The AI helper (worker/ in this repo) turns plain words into changes. When it is off or out of turns,
 // requests are matched to ready-made sections with simple phrase rules instead.
-'use strict';
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const uid = () => Math.random().toString(36).slice(2, 9);
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-const coarse = matchMedia('(pointer:coarse)').matches;
-const TAP = coarse ? 'Tap' : 'Click';
-const KEY = 'sb-apps-v3', OLDKEY = 'sb-app-v2';
+'use strict'; // turn mistakes into visible errors
+const $ = id => document.getElementById(id); // find a page element by id
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); // make typed text safe to show (blocks HTML in names)
+const uid = () => Math.random().toString(36).slice(2, 9); // random 7-letter id for every app, page and box
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)); // keep a number between a and b (box sizes)
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s; // "home" → "Home"
+const coarse = matchMedia('(pointer:coarse)').matches; // true on touch screens
+const TAP = coarse ? 'Tap' : 'Click'; // right word in tips
+const KEY = 'sb-apps-v3', OLDKEY = 'sb-app-v2'; // where apps are saved; old spot gets moved once
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -33,57 +33,72 @@ const wOf = x => Math.min(4, Math.max(x.w || 4, MINW[x.type] || 1)), hOf = x => 
 const glow = new Set();
 
 // ---------- Project state ----------
-let state = null, sel = null, undoStack = [];
-const justAdded = new Set();
-const scrById = id => state.screens.find(s => s.id === id);
-const cur = () => scrById(state.cur) || state.screens[0];
-const home = () => state.screens[0];
-const findSec = id => { for (const s of state.screens) { const x = s.sections.find(x => x.id === id); if (x) return x; } return null; };
-const emptySec = () => ({ id: uid(), type: 'empty' });
+let state = null, sel = null, undoStack = []; // your whole app; the selected box; saved copies for undo
+const justAdded = new Set(); // new boxes, so they pop in and scroll into view
+const scrById = id => state.screens.find(s => s.id === id); // find a page by its id
+const cur = () => scrById(state.cur) || state.screens[0]; // the page you're looking at
+const home = () => state.screens[0]; // the first page
+const findSec = id => { for (const s of state.screens) { const x = s.sections.find(x => x.id === id); if (x) return x; } return null; }; // find a box by id, on any page
+const emptySec = () => ({ id: uid(), type: 'empty' }); // a new empty box
 
+// a new page: a name and 2 empty boxes
 function blankScreen(title) { return { id: uid(), title: cap(title || 'Screen ' + (state.screens.length + 1)), sections: [emptySec(), emptySec()] }; }
-let saveT = null;
+let saveT = null; // the save timer
+// save your app in this browser; waits 300 ms so fast typing saves once
 function save(now) {
   clearTimeout(saveT);
   const go = () => {
-    if (shared) return;
+    if (shared) return; // a shared link you're just viewing never saves
     try { const all = allApps(); state.id = state.id || uid(); state.at = Date.now(); all[state.id] = state; localStorage.setItem(KEY, JSON.stringify(all)); $('saved').textContent = state.room ? 'Building together' : 'Saved on this device'; window.Together && Together.changed(); }
-    catch { $('saved').textContent = 'Not saved: too big'; toast('This app is too big to save on this device. Try a smaller photo.'); }
+    catch { // storage full (usually big photos): warn instead of failing quietly
+      $('saved').textContent = 'Not saved: too big'; toast('This app is too big to save on this device. Try a smaller photo.'); }
   };
   now ? go() : (saveT = setTimeout(go, 300));
 }
+// read every saved app; moves an app from the old spot once
 function allApps() {
   let all = {}; try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   try { const old = JSON.parse(localStorage.getItem(OLDKEY)); if (old && old.v === 2) { old.id = old.id || uid(); all[old.id] = old; localStorage.setItem(KEY, JSON.stringify(all)); localStorage.removeItem(OLDKEY); } } catch {}
   return all;
 }
-const recentApps = () => Object.values(allApps()).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 4);
+const recentApps = () => Object.values(allApps()).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 4); // newest 4, for "Keep building"
+// before a change, keep a full copy of the app (last 60 only)
 function checkpoint() { undoStack.push(JSON.stringify(state)); if (undoStack.length > 60) undoStack.shift(); }
+// put the last copy back; the chat and step list stay as they are
 function undo() {
   if (!undoStack.length) { toast('Nothing to undo yet.'); return false; }
   const chat = state.chat, steps = state.steps; state = JSON.parse(undoStack.pop()); state.chat = chat; state.steps = steps;
-  if (sel && !findSec(sel)) sel = null;
+  if (sel && !findSec(sel)) sel = null; // the selected box is gone? select nothing
   editor.reset(); render(); save(); return true;
 }
 
 // ---------- Live bus data (published by this repo's GitHub job) ----------
+// live buses for every box that needs them
 const Live = {
   data: null, err: false, subs: new Set(), timer: null,
+  // a box signs up; the first one starts loading, then every 2 min
   sub(fn) { this.subs.add(fn); if (!this.timer) { this.load(); this.timer = setInterval(() => this.load(), 120000); } else if (this.data || this.err) setTimeout(fn); return () => this.subs.delete(fn); },
+  // fetch data.json (made by a GitHub job), then tell every box to redraw
   async load() {
     try { const r = await fetch('../data.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; this.data = await r.json(); this.err = false; }
     catch { this.err = true; }
     this.subs.forEach(fn => fn());
   },
+  // how old the data is: "just now", "3 min ago"
   ago() { return this.data ? Math.max(0, Math.round((Date.now() / 1000 - this.data.feedTime) / 60)) : null; },
   agoText() { const a = this.ago(); return a == null ? '' : a < 1 ? 'just now' : a + ' min ago'; },
   buses(route) { const all = this.data ? this.data.buses : []; return route ? all.filter(b => normRoute(b.route) === normRoute(route)) : all; },
+  // all buses, or just one route (above); the busiest route now, 44 if none (below)
   topRoute() { const n = {}; for (const b of this.buses()) n[b.route] = (n[b.route] || 0) + 1; return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || '44'; }
 };
+// "Route 044", "44", "rapid ride 44" all match
 const normRoute = s => String(s || '').toLowerCase().replace(/rapid\s*ride|route|line|\s|-/g, '').replace(/^0+(?=\d)/, '');
-const DOWNTOWN = [47.6062, -122.3321];
+const DOWNTOWN = [47.6062, -122.3321]; // used when we don't know where you are
+// distance between two map points
 function meters(a, b) { const R = 6371e3, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r; const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+// "350 m" or "1.2 mi"
 const distText = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1609).toFixed(1) + ' mi';
+// black or white text, whichever reads better on that colour
 function textOn(hex) { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex || ''); if (!m) return '#fff'; const [r, g, b] = m.slice(1).map(x => parseInt(x, 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111' : '#fff'; }
 
 // ---------- Map tiles ----------
