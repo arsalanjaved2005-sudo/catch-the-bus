@@ -515,6 +515,13 @@ function locate(cb) {
 }
 
 const FULLDESK = new Set(['hero', 'space']); // in computer view these stay full width; other boxes sit side by side
+// Put it anywhere: every box keeps its own spot, x.at on the phone and x.atd on a computer,
+// as { x, y, w, h } in pixels on a 360-wide phone page or a 1280-wide computer page, so it scales with the screen.
+const FREE_REF = { at: 360, atd: 1280 };
+const viewKey = scr => scr.el.closest('.desk') ? 'atd' : 'at';
+// Forget the spots on a page, so its boxes line up again in list order (used after "move it up", AI moves and ready layouts).
+// shortcut: this also forgets spots the student dragged on that page; swap two boxes' spots instead if that bothers people.
+const unpin = pg => pg.sections.forEach(x => { delete x.at; delete x.atd; });
 // ---------- Screen renderer: one app screen; keeps live sections (maps, timers, games) alive between updates ----------
 class Screen {
   constructor(el, mode) { this.el = el; this.mode = mode; this.inst = new Map(); this.id = null; this.preSel = null; this.ev = {}; this.userLoc = null; this.hist = []; }
@@ -552,7 +559,7 @@ class Screen {
     tabs.querySelectorAll('.tab').forEach(b => b.onclick = () => this.go(b.dataset.id, true));
     const seen = new Set(); let k = 0;
     for (const x of s.sections) {
-      if (this.mode === 'preview' && x.type === 'empty') continue;
+      if (x.type === 'empty') continue; // no empty boxes: a blank page says what to do instead
       seen.add(x.id);
       let i = this.inst.get(x.id);
       if (i && i.type !== x.type) { i.destroy && i.destroy(); i.wrap.remove(); this.inst.delete(x.id); i = null; }
@@ -566,7 +573,51 @@ class Screen {
       for (const n of i.chrome || []) if (n.parentNode !== i.wrap) i.wrap.append(n); // keep the edit tools if a box redrew itself
     }
     for (const [id, i] of this.inst) if (!seen.has(id)) { i.destroy && i.destroy(); i.wrap.remove(); this.inst.delete(id); }
+    let hint = this.body.querySelector(':scope>.blankHint');
+    const bare = ![...seen].some(id => findSec(id)?.type !== 'hero');
+    if (this.mode === 'edit' && bare && !hint) { hint = document.createElement('button'); hint.type = 'button'; hint.className = 'blankHint'; hint.innerHTML = '<b>Tap anywhere to add something</b><span>or tell the AI helper what you want</span>'; hint.onclick = () => document.querySelector('[data-m=add]')?.click(); this.body.prepend(hint); }
+    else if (hint && !bare) hint.remove();
+    this.place(s);
     if (this.mode === 'edit') { const half = this.body.clientWidth / 2; for (const i of this.inst.values()) i.wrap.classList.toggle('lefty', i.wrap.offsetLeft + i.wrap.offsetWidth / 2 < half && i.wrap.offsetWidth < half * 1.4); }
+  }
+  // Puts every box on its spot. A box with no spot yet (an old app, a new box) first takes the spot
+  // the old 4-across grid would give it, below the boxes that already have one, and then keeps it.
+  // Boxes are at least as tall as their spot, and grow if what's inside needs more room, so nothing is cut off.
+  place(s) {
+    const g = this.body; if (!s || !g) return;
+    if (!this._ro && window.ResizeObserver) { this._ro = new ResizeObserver(() => { cancelAnimationFrame(this._raf); this._raf = requestAnimationFrame(() => this.place(scrById(this.id))); }); this._ro.observe(this.el); } // the screen or a box changed size
+    const v = viewKey(this), R = FREE_REF[v], W = g.clientWidth;
+    if (!W || this.el.classList.contains('fullPage')) { g.classList.remove('freeLay'); g.style.height = ''; return; } // an AI-made whole page fills the screen by itself
+    const k = W / R, list = s.sections.filter(x => this.inst.has(x.id)), todo = list.filter(x => !x[v]);
+    if (todo.length) {
+      g.classList.remove('freeLay'); g.style.height = '';
+      const done = list.filter(x => x[v]), below = done.length ? Math.max(...done.map(x => x[v].y + x[v].h)) + 10 : 0;
+      for (const x of list) Object.assign(this.inst.get(x.id).wrap.style, { left: '', top: '', width: '', minHeight: '', display: x[v] ? 'none' : '' });
+      const top0 = Math.min(...todo.map(x => this.inst.get(x.id).wrap.offsetTop));
+      for (const x of todo) { const w = this.inst.get(x.id).wrap; x[v] = { x: w.offsetLeft / k, y: (done.length ? w.offsetTop - top0 : w.offsetTop) / k + below, w: w.offsetWidth / k, h: w.offsetHeight / k }; }
+      for (const x of done) this.inst.get(x.id).wrap.style.display = '';
+      if (this.mode === 'edit') save();
+    }
+    g.classList.add('freeLay');
+    for (const x of list) {
+      const L = x[v], w = this.inst.get(x.id).wrap;
+      Object.assign(w.style, { left: L.x * k + 'px', top: L.y * k + 'px', width: L.w * k + 'px', minHeight: L.h * k + 'px' });
+      w.style.setProperty('--bh', L.h * k + 'px'); w.dataset.w = clamp(Math.round(L.w / (R / (v === 'atd' ? 8 : 4))), 1, 4); // small boxes use their compact look
+      if (this._ro && !w._ro) { w._ro = true; this._ro.observe(w); }
+    }
+    // A box whose insides grew (news came in, a list got longer) pushes the boxes under it down, so nothing covers anything.
+    if (!this.dragging) {
+      const byY = list.slice().sort((a, b) => a[v].y - b[v].y); let pushed = false;
+      for (const a of byY) {
+        const A = a[v], ah = this.inst.get(a.id).wrap.offsetHeight / k; if (ah <= A.h + 1) continue;
+        for (const b of byY) { const B = b[v]; if (b !== a && B.y >= A.y + A.h - 2 && B.x < A.x + A.w && B.x + B.w > A.x) { B.y += ah - A.h; pushed = true; } }
+        A.h = ah;
+      }
+      if (pushed) { for (const x of list) this.inst.get(x.id).wrap.style.top = x[v].y * k + 'px'; if (this.mode === 'edit') save(); }
+    }
+    const bottom = Math.max(0, ...list.map(x => { const w = this.inst.get(x.id).wrap; return w.offsetTop + w.offsetHeight; })), hint = g.querySelector(':scope>.blankHint');
+    if (hint) hint.style.top = bottom + 'px'; // the "tap anywhere" words sit under the title
+    g.style.height = Math.ceil(bottom + (hint ? 300 : 16)) + 'px';
   }
   make(x) {
     const wrap = document.createElement('div');
@@ -576,17 +627,12 @@ class Screen {
     if (this.mode === 'edit') {
       const tools = document.createElement('div'); tools.className = 'secTools';
       const canColor = !isGame(x.type) && !['quiz', 'list', 'image', 'space', 'empty'].includes(x.type), canSize = !isGame(x.type) && !['quiz', 'list', 'space', 'empty', 'check', 'poll', 'card'].includes(x.type);
-      tools.innerHTML = `<button class="nm" tabindex="-1">${NAME[x.type]}</button>${x.type !== 'empty' ? '<button class="ed" type="button" aria-label="Edit">✏️</button>' : ''}${canColor ? `<button class="sw" type="button" aria-label="${x.type === 'sticker' ? 'Change sticker' : 'Colour'}">${x.type === 'sticker' ? '😀' : '🎨'}</button>` : ''}${canSize ? '<button class="sm" type="button" aria-label="Smaller">A−</button><button class="bg" type="button" aria-label="Bigger">A+</button>' : ''}<button class="szb" type="button" aria-label="Box size">▦</button><button class="mu" type="button" aria-label="Move up">${ICON.up}</button><button class="md" type="button" aria-label="Move down">${ICON.down}</button><button class="rm" type="button" aria-label="Remove">${ICON.x}</button>`;
-      tools.querySelector('.mu').onclick = e => { e.stopPropagation(); moveSec(x.id, -1); };
+      tools.innerHTML = `<button class="nm" tabindex="-1">${NAME[x.type]}</button>${x.type !== 'empty' ? '<button class="ed" type="button" aria-label="Edit">✏️</button>' : ''}${canColor ? `<button class="sw" type="button" aria-label="${x.type === 'sticker' ? 'Change sticker' : 'Colour'}">${x.type === 'sticker' ? '😀' : '🎨'}</button>` : ''}${canSize ? '<button class="sm" type="button" aria-label="Smaller">A−</button><button class="bg" type="button" aria-label="Bigger">A+</button>' : ''}<button class="rm" type="button" aria-label="Remove">${ICON.x}</button>`;
       tools.querySelector('.ed')?.addEventListener('click', e => { e.stopPropagation(); EditPanel.open(x.id); });
-      tools.querySelector('.md').onclick = e => { e.stopPropagation(); moveSec(x.id, 1); };
       tools.querySelector('.rm').onclick = e => { e.stopPropagation(); removeSec(x.id); };
       wrap.append(tools); wrap._chrome = [tools];
-      // size picker, corner grip to resize, and drag the name chip to move
-      const sp = document.createElement('div'); sp.className = 'sizePick'; wrap.append(sp); wrap._chrome.push(sp);
-      sp.innerHTML = SIZES.map(([l, w, h]) => `<button type="button" data-w="${w}" data-h="${h}"${w < (MINW[x.type] || 1) ? ' disabled' : ''}><span class="szi" style="--w:${w};--h:${h}">${'<i></i>'.repeat(w * h)}</span>${l}</button>`).join('') + (MINW[x.type] > 1 ? `<p>A ${NAME[x.type].toLowerCase()} needs at least ${MINW[x.type]} squares across.</p>` : '');
-      sp.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; e.stopPropagation(); setSize(x.id, +b.dataset.w, +b.dataset.h); sp.classList.remove('on'); };
-      tools.querySelector('.szb').onclick = e => { e.stopPropagation(); sp.classList.toggle('on'); wrap.querySelector('.swatches')?.classList.remove('on'); };
+      // corner grip to resize; drag the name chip, or a picked box anywhere that isn't a button, text or map, to move it
+      wrap.addEventListener('pointerdown', e => { if (sel === x.id && !e.target.closest('input,textarea,select,button,a,[contenteditable="true"],.mapEl,.qMap,iframe,.grip,.swatches,.secTools')) moveDrag(e, x.id, wrap, this); });
       const grip = document.createElement('div'); grip.className = 'grip'; grip.title = 'Drag to change the size'; wrap.append(grip); wrap._chrome.push(grip);
       grip.addEventListener('pointerdown', e => resizeDrag(e, x.id, wrap, this));
       const nm = tools.querySelector('.nm'); nm.title = 'Drag to move'; nm.addEventListener('pointerdown', e => moveDrag(e, x.id, wrap, this));
@@ -596,7 +642,7 @@ class Screen {
         sw.innerHTML = x.type === 'sticker' ? STICKERS.map(e => `<button type="button" style="font-size:20px;background:#fff">${e}</button>`).join('')
           : `<button class="none" type="button" data-c="">✕</button>` + SWATCH.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join('');
         sw.onclick = e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); colorSec(x.id, x.type === 'sticker' ? b.textContent : b.dataset.c); sw.classList.remove('on'); };
-        tools.querySelector('.sw').onclick = e => { e.stopPropagation(); sw.classList.toggle('on'); sp.classList.remove('on'); };
+        tools.querySelector('.sw').onclick = e => { e.stopPropagation(); sw.classList.toggle('on'); };
       }
     }
     if (justAdded.has(x.id)) { wrap.classList.add('pop'); justAdded.delete(x.id); if (this.mode === 'edit') setTimeout(() => wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60); }
@@ -631,10 +677,6 @@ function renderScreens() {
   $('bAddScr').onclick = () => run('Add a new page');
 }
 function select(id) { sel = id; editor.refresh(); suggest(); }
-function moveSec(id, d) {
-  const a = cur().sections, k = a.findIndex(x => x.id === id), j = k + d; if (k < 0 || j < 0 || j >= a.length) return;
-  checkpoint(); [a[k], a[j]] = [a[j], a[k]]; sel = id; editor.refresh(); save();
-}
 function removeSec(id) {
   const s = cur(), x = s.sections.find(x => x.id === id); if (!x) return;
   checkpoint(); s.sections = s.sections.filter(y => y !== x); if (sel === id) sel = null;
@@ -653,31 +695,54 @@ function resizeSec(id, d) {
   else x.sz = +clamp((x.sz || 1) * (d > 0 ? 1.2 : 1 / 1.2), .6, 2.6).toFixed(2);
   editor.refresh(); save();
 }
+// The AI asks for sizes in squares (4 across): turn that into a width on the free page. The height follows what's inside.
+function fitSize(x) {
+  for (const [v, R] of Object.entries(FREE_REF)) if (x[v]) { const L = x[v]; L.w = Math.min(R, wOf(x) * R / 4); L.x = Math.min(L.x, R - L.w); L.h = hOf(x) > 1 ? hOf(x) * 120 : ['map', 'image'].includes(x.type) ? L.h : 0; }
+}
 function setSize(id, w, h) {
   const x = findSec(id); if (!x) return; checkpoint();
-  x.w = Math.max(w, MINW[x.type] || 1); x.ht = h; editor.refresh(); save(); markDid('size');
+  x.w = Math.max(w, MINW[x.type] || 1); x.ht = h; fitSize(x); editor.refresh(); save(); markDid('size');
 }
-// Drag the corner of a box: every square across or row down changes its size.
+// Pink lines: while you drag, a box's edges and middle snap to the page's edges and middle and to the other boxes' edges.
+function snapLines(scr, L, others, R, moving) {
+  const k = scr.body.clientWidth / R, tol = 6 / k, xs = [0, R / 2, R], ys = [];
+  for (const o of others) { xs.push(o.x, o.x + o.w, o.x + o.w / 2); ys.push(o.y, o.y + o.h); }
+  const near = (vals, lines) => { let best = null; for (const [v, d] of vals) for (const l of lines) if (Math.abs(v - l) < tol && (!best || Math.abs(v - l) < Math.abs(best.d))) best = { d: l - v, l, at: d }; return best; };
+  const bx = near(moving ? [[L.x, 0], [L.x + L.w / 2, .5], [L.x + L.w, 1]] : [[L.x + L.w, 1]], xs), by = near(moving ? [[L.y, 0], [L.y + L.h, 1]] : [[L.y + L.h, 1]], ys);
+  if (bx) { if (moving) L.x += bx.d; else L.w += bx.d; } if (by) { if (moving) L.y += by.d; else L.h += by.d; }
+  let gv = scr.body.querySelector(':scope>.snapG.v'), gh = scr.body.querySelector(':scope>.snapG.h');
+  if (!gv) { gv = Object.assign(document.createElement('i'), { className: 'snapG v' }); gh = Object.assign(document.createElement('i'), { className: 'snapG h' }); scr.body.append(gv, gh); }
+  gv.hidden = !bx; gh.hidden = !by; if (bx) gv.style.left = bx.l * k + 'px'; if (by) gh.style.top = by.l * k + 'px';
+}
+const hideSnap = scr => scr.body.querySelectorAll(':scope>.snapG').forEach(g => { g.hidden = true; });
+// Drag the corner of a box to make it any size.
 function resizeDrag(e, id, wrap, scr) {
   e.preventDefault(); e.stopPropagation();
-  const x = findSec(id); if (!x) return; checkpoint();
-  const body = scr.body, colW = (body.clientWidth - 24) / (body.closest('.desk') ? 8 : 4), x0 = e.clientX, y0 = e.clientY, w0 = wOf(x), h0 = hOf(x), rowH = Math.max(70, wrap.offsetHeight / h0);
-  const mv = ev => { const w = clamp(w0 + Math.round((ev.clientX - x0) / colW), MINW[x.type] || 1, 4), h = clamp(h0 + Math.round((ev.clientY - y0) / rowH), 1, 3); if (w !== wOf(x) || h !== hOf(x)) { x.w = w; x.ht = h; scr.refresh(); } };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); save(); markDid('size'); };
+  const x = findSec(id), v = viewKey(scr); if (!x || !x[v]) return;
+  const R = FREE_REF[v], k = scr.body.clientWidth / R, L0 = { ...x[v], h: wrap.offsetHeight / k }, x0 = e.clientX, y0 = e.clientY, others = cur().sections.filter(y => y !== x && y[v]).map(y => y[v]);
+  let moved = false;
+  const mv = ev => {
+    if (!moved) { moved = true; checkpoint(); scr.dragging = true; }
+    const L = { ...L0, w: clamp(L0.w + (ev.clientX - x0) / k, 40, R - L0.x), h: Math.max(30, L0.h + (ev.clientY - y0) / k) };
+    snapLines(scr, L, others, R, false); x[v] = L; scr.place(cur());
+  };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); hideSnap(scr); scr.dragging = false; if (moved) { x[v].h = wrap.offsetHeight / k; save(); markDid('size'); scr.refresh(); } }; // a box can't be shorter than what's inside it
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
-// Drag a box by its name chip: it jumps into the spot under your finger.
+// Drag a box anywhere on the page. It starts moving once your finger has gone a few pixels, so a tap is still a tap.
 function moveDrag(e, id, wrap, scr) {
-  e.preventDefault(); e.stopPropagation();
-  const s = cur(); let moved = false; wrap.classList.add('dragging');
+  const x = findSec(id), v = viewKey(scr); if (!x || !x[v] || e.button > 0) return;
+  const R = FREE_REF[v], k = scr.body.clientWidth / R, L0 = { ...x[v] }, x0 = e.clientX, y0 = e.clientY, others = cur().sections.filter(y => y !== x && y[v]).map(y => y[v]);
+  e.preventDefault(); if (e.target.closest('.nm')) e.stopPropagation(); // no text gets highlighted while you drag
+  let moved = false;
   const mv = ev => {
-    const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#screen .sec');
-    if (!over || over.dataset.id === id) return;
-    const a = s.sections, from = a.findIndex(y => y.id === id), to = a.findIndex(y => y.id === over.dataset.id); if (from < 0 || to < 0) return;
-    if (!moved) { checkpoint(); moved = true; }
-    const [it] = a.splice(from, 1); a.splice(to, 0, it); scr.refresh();
+    const dx = (ev.clientX - x0) / k, dy = (ev.clientY - y0) / k;
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 5 / k) return;
+    if (!moved) { moved = true; checkpoint(); wrap.classList.add('dragging'); scr.dragging = true; }
+    const L = { ...L0, x: clamp(L0.x + dx, 0, R - L0.w), y: Math.max(0, L0.y + dy) };
+    snapLines(scr, L, others, R, true); L.x = clamp(L.x, 0, R - L.w); x[v] = L; scr.place(cur());
   };
-  const up = () => { wrap.classList.remove('dragging'); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (moved) { save(); markDid('size'); } };
+  const up = () => { wrap.classList.remove('dragging'); hideSnap(scr); scr.dragging = false; removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (moved) { save(); markDid('size'); scr.refresh(); } };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
 // Ready layouts: give every box on a page a size that makes a pattern.
@@ -694,6 +759,7 @@ function applyLayout(s, preset) {
     else if (LAYOUTS[preset]) [w, h] = LAYOUTS[preset][k++ % LAYOUTS[preset].length];
     x.w = Math.max(w, MINW[x.type] || 1); x.ht = h;
   }
+  unpin(s);
 }
 $('screen').addEventListener('pointerdown', e => {
   editor.preSel = sel;
@@ -881,7 +947,7 @@ function interpretOne(raw) {
   const conv = thisPart && selX && selX.type !== 'hero';
   const mk = (type, props) => put(type, props, conv);
 
-  if (create && ns[0] === 'empty') { const k = selX ? s.sections.indexOf(selX) + 1 : s.sections.length; const e = emptySec(); s.sections.splice(k, 0, e); sel = e.id; justAdded.add(e.id); return `Added an empty box. ${TAP} it and tell me what goes there.`; }
+  if (create && ns[0] === 'empty') return 'Tell me what you want instead, like “add a timer”, or tap ➕ Add.';
   if (create && ns[0] === 'check') { const w = sayText(raw); mk('check', w ? { title: w } : {}); return `Added a checklist. ${TAP} a line to write a thing to do, then tick it.`; }
   if (create && ns[0] === 'poll') { const w = sayText(raw); mk('poll', w ? { question: w } : {}); return `Added a vote. Write your question and the choices right on it.`; }
   if (create && ns[0] === 'sticker') { const e = raw.match(/\p{Extended_Pictographic}/u); mk('sticker', e ? { emoji: e[0] } : {}); return 'Added a big sticker. Tap it to make it bounce!'; }
@@ -974,6 +1040,7 @@ function interpretOne(raw) {
   else if (/\b(move|put)\b/.test(t) && /\b(to the bottom|last)\b/.test(t)) { a.splice(k, 1); a.push(x); done.push('moved it to the bottom'); }
   else if ((/\b(move|put|shift)\b.*\bup\b|\bhigher\b|^up$/.test(t)) && k > 0) { [a[k - 1], a[k]] = [a[k], a[k - 1]]; done.push('moved it up'); }
   else if ((/\b(move|put|shift)\b.*\bdown\b|\blower\b|^down$/.test(t)) && k < a.length - 1) { [a[k + 1], a[k]] = [a[k], a[k + 1]]; done.push('moved it down'); }
+  if (done.some(d => d.startsWith('moved'))) unpin(s);
   if (!done.length) return null;
   sel = x.id; markDid(x.type); return cap(done.join(', ')) + '.';
 }
@@ -1082,7 +1149,7 @@ function cleanProps(type, p, ref) {
     else if (k === 'cases') v = (Array.isArray(v) ? v : []).slice(0, 6).map(c => ({ op: ['>', '>=', '<', '<=', '='].includes(c && c.op) ? c.op : '>', value: +(c && c.value) || 0, ...looks(c) }));
     else if (k === 'otherwise') v = looks(v);
     else if (k === 'route') v = v ? clip(v, 12) : null;
-    else if (k === 'st') v = ['glass', 'grad', 'outline', 'clear'].includes(v) ? v : '';
+    else if (k === 'st') v = ['solid', 'glass', 'grad', 'outline'].includes(v) ? v : '';
     else if (k === 'pad') v = ['tight', 'roomy'].includes(v) ? v : '';
     else if (k === 'rad') v = ['sq', 'round'].includes(v) ? v : '';
     else if (k === 'anim') v = ['pop', 'bounce', 'glow', 'float'].includes(v) ? v : '';
@@ -1100,7 +1167,7 @@ function applyOps(ops) {
   const pageOf = p => p ? scrById(ref[p] || p) || state.screens.find(q => q.title.toLowerCase() === String(p).toLowerCase()) || null : cur();
   const boxOf = id => id ? findSec(ref[id] || id) : null;
   const where = id => state.screens.find(q => q.sections.some(y => y.id === id));
-  const size = (x, o) => { if (o.w) x.w = clamp(Math.round(o.w), MINW[x.type] || 1, 4); if (o.h) x.ht = clamp(Math.round(o.h), 1, 3); };
+  const size = (x, o) => { if (o.w) x.w = clamp(Math.round(o.w), MINW[x.type] || 1, 4); if (o.h) x.ht = clamp(Math.round(o.h), 1, 3); if (o.w || o.h) fitSize(x); };
   let goTo = null, tryIt = false, themed = false;
   for (const o of ops) {
     try {
@@ -1123,6 +1190,7 @@ function applyOps(ops) {
         const x = boxOf(o.id), pg = x && where(x.id); if (!pg) continue;
         pg.sections = pg.sections.filter(y => y !== x); const after = boxOf(o.after);
         if (o.after === 'start' || !after || !pg.sections.includes(after)) pg.sections.unshift(x); else pg.sections.splice(pg.sections.indexOf(after) + 1, 0, x);
+        unpin(pg);
         glow.add(x.id);
       } else if (o.op === 'addPage') {
         const ns = addScreen(clip(o.name, 30) || undefined); ref[o.id || o.name] = ns.id; if (o.name) ref[o.name] = ns.id;
@@ -1179,7 +1247,7 @@ async function talk(raw, sketch) {
     done();
     if (e.code === 'limit') { AI.left = 0; say('Your AI helper is resting until tomorrow. I can still add things with simple words, and everything in ➕ Add still works.', 'bot miss'); }
     else if (e.code === 'not_set_up') { AI.off = true; AI.status(); }
-    else say("I'm using my simple helper right now, so try short words like “add a timer”.", 'bot miss');
+    else say(`${e.code === 'busy' ? 'Lots of people are using the AI right now' : 'The AI is slow or can’t be reached right now'}, so I’m using my simple helper. Try again in a minute, or use short words like “add a timer”.`, 'bot miss');
     run(raw, false);
   }
 }
@@ -1193,10 +1261,10 @@ function suggest() {
   else if (x && x.type === 'timer') c = ['Make it 60 seconds', 'Make it red', 'Move it up', has('score') ? 'Try it' : 'Add a score'];
   else if (x && x.type === 'score') c = ['Make it green', 'Rename it to "Points"', 'Move it up', has('quiz') ? 'Try it' : 'Add a 30 second timer'];
   else if (x && x.type === 'button') c = [`Rename it to "Let's go"`, 'Make it purple', 'Make it bigger', 'Move it to the bottom'];
-  else if (x && x.type === 'hero') c = goofy ? ['Change the emoji to 🚌', 'Make it pink', 'Rename the app to Bus Buddy'] : ['Make it navy', 'Rename the app to Bus Buddy', 'Add an empty box'];
-  else if (x) c = ['Make it bigger', 'Make it blue', 'Move it up', 'Add an empty box'];
+  else if (x && x.type === 'hero') c = goofy ? ['Change the emoji to 🚌', 'Make it pink', 'Rename the app to Bus Buddy'] : ['Make it navy', 'Rename the app to Bus Buddy', 'Add a timer'];
+  else if (x) c = ['Make it bigger', 'Make it blue', 'Move it up', 'Add a timer'];
   else if (s !== home() && !has('button')) c = ['Add a back button', 'Add a map with live buses', 'Add a score'];
-  else c = has('empty') ? (goofy ? ['Add a guess the bus game', 'Add a score', 'Add a new page called Results'] : ['Add a map with live buses', 'Add a list of buses near me', 'Add a new page called Results']) : ['Add an empty box', 'Add a new page called Results', 'Try it'];
+  else c = has('empty') ? (goofy ? ['Add a guess the bus game', 'Add a score', 'Add a new page called Results'] : ['Add a map with live buses', 'Add a list of buses near me', 'Add a new page called Results']) : ['Add a map with live buses', 'Add a new page called Results', 'Try it'];
   $('chips').innerHTML = c.map(v => `<button class="chip" type="button">${esc(v)}</button>`).join('');
   $('chips').querySelectorAll('.chip').forEach(ch => ch.onclick = () => ch.textContent === 'Try it' ? (say('Try it', 'me'), startPreview()) : run(ch.textContent));
 }
@@ -1331,7 +1399,6 @@ const TOOLS = [
     ...[['humanity', '🤝', 'Humanity news'], ['world', '🌍', 'World news'], ['uw', '🐺', 'UW news'], ['tech', '💻', 'Tech news'], ['climate', '🌱', 'Climate news']].map(([topic, e, l]) => ({ e, l, d: 'Live headlines', t: 'news', p: { topic } }))] }] : []),
   ...(window.GAMES ? [{ e: '🌍', l: 'World', items: Object.entries(GAMES.info).filter(([t]) => !['due', 'news', 'today'].includes(t)).map(([t, v]) => ({ e: v.e, l: v.name, d: v.d, t })) }] : []),
   { e: '📐', l: 'Layout', layout: true, items: [
-    { e: '⬜', l: 'Empty box', d: 'Fill it in later', t: 'empty' },
     { e: '➖', l: 'Space', d: 'A gap between things', t: 'space' }] },
   { e: '🎨', l: 'Look', look: true }
 ];
@@ -1350,7 +1417,7 @@ function placeSec(box) {
   if (x && x.type === 'empty' && box.type !== 'empty') a.splice(a.indexOf(x), 1, box);
   else if (x) a.splice(a.indexOf(x) + 1, 0, box);
   else { const e = box.type !== 'empty' && a.find(y => y.type === 'empty'); if (e) a.splice(a.indexOf(e), 1, box); else a.push(box); }
-  justAdded.add(box.id); sel = box.id;
+  justAdded.add(box.id); sel = box.id; markDid('empty');
 }
 function useTool(it) {
   if (it.run) { closeTray(); return it.run(); }
@@ -1510,7 +1577,7 @@ function guessFeats(v, kind) {
   return f;
 }
 const TPLS = [
-  { id: 'blank-app', e: '✏️', name: 'Blank app', desc: 'Dark and calm, with empty boxes. You decide everything.', theme: 'pulse', pal: 'mono', title: 'My app', emoji: '', cmds: [null, null, null] },
+  { id: 'blank-app', e: '✏️', name: 'Blank app', desc: 'Dark, calm and empty. You decide everything.', theme: 'pulse', pal: 'mono', title: 'My app', emoji: '', cmds: [null, null, null] },
   { id: 'blank-bright', e: '🎈', name: 'Blank bright app', desc: 'Bright and bubbly instead of dark. You decide the rest.', theme: 'bright', pal: 'pop', title: 'My app', emoji: '', cmds: [null, null, null] },
   { id: 'blank-game', e: '🎮', name: 'Blank game', desc: 'Dark and empty. Make any game.', theme: 'pulse', pal: 'violet', title: 'My game', emoji: '🎉', cmds: [null, null, null] },
   { id: 'bus', e: '🚌', name: 'Bus tracker', desc: 'Live buses, closest ones, bus count.', theme: 'pulse', pal: 'ice', title: 'Bus Buddy', emoji: '🚌', text: 'See every bus near you, live.', cmds: ['Add a map with live buses', 'Add a list of buses near me', 'Add a live count of buses'] },
@@ -1538,11 +1605,11 @@ function tplMini(t) {
   const hb = p['--hBg'] || (LB ? LB[1] : t.theme === 'goofy' ? '#ff5d8f' : '#fff'), bg = p['--sBg'] || p['--gbg'] || (LB ? LB[0] : t.theme === 'goofy' ? '#fff4d6' : '#f6f7fb'), mc = p['--card'] || (LB ? LB[2] : '#fff');
   const TI = { weather: '🌦️', chart: '📈', map: '🗺️', bus: '🗺️', list: '🚌', stat: '🔢', quiz: '🎯', score: '⭐', timer: '⏱️', check: '✅', poll: '🗳️', button: '➡️', image: '📷', sticker: '😎', card: '🃏', text: '📝' };
   const icon = c => c == null ? '' : TI[typeof c === 'string' ? nounsIn(c.toLowerCase())[0] : c.type] || (isGame(c.type) ? GAMES.info[c.type].e : '⬜');
-  return `<div class="mini lk-${t.theme}" style="--mb:${bg};--mh:${hb};--mhi:${t.theme === 'glass' || t.theme === 'pulse' ? '#fff' : textOn(hb)};--mc:${mc};--ma:${p['--accent'] || '#2f5bea'}"><div class="mh">${esc(t.title)}</div><i style="min-height:26px">${t.emoji || ''}</i>${t.cmds.map(c => `<i${c == null ? ' style="background:none;border:1.5px dashed #9aa3b5"' : ''}>${icon(c)}</i>`).join('')}</div>`;
+  return `<div class="mini lk-${t.theme}" style="--mb:${bg};--mh:${hb};--mhi:${t.theme === 'glass' || t.theme === 'pulse' ? '#fff' : textOn(hb)};--mc:${mc};--ma:${p['--accent'] || '#2f5bea'}"><div class="mh">${esc(t.title)}</div><i style="min-height:26px">${t.emoji || ''}</i>${t.cmds.filter(c => c != null).map(c => `<i>${icon(c)}</i>`).join('')}</div>`;
 }
 function fromTemplate(t) {
   const hero = { id: uid(), type: 'hero', emoji: t.emoji, title: t.title, text: t.text || '' };
-  const scr = { id: uid(), title: 'Home', sections: [hero].concat(t.cmds.map(emptySec), t.cmds.every(c => c == null) ? [] : [emptySec()]) };
+  const scr = { id: uid(), title: 'Home', sections: [hero].concat(t.cmds.filter(c => c != null).map(emptySec)) };
   state = { v: 2, id: uid(), name: t.title, theme: t.theme, pal: t.pal, screens: [scr], cur: scr.id, chat: [] };
   sel = null;
   for (const c of t.cmds) {
@@ -1641,7 +1708,7 @@ function build() {
   justAdded.clear();
   state.steps = [{ k: 'name', text: 'Name your app', done: true }]
     .concat(feats.map(f => ({ k: f.k, text: f.step, done: false })))
-    .concat([{ k: 'empty', text: 'Tap the empty box at the bottom and pick something new.', done: false }, { k: 'look', text: 'Tap Design, then Colours & style. Keep it dark, or make it bright and bubbly.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }, { k: 'share', text: 'Press Share so your class can open it.', done: false }]);
+    .concat([{ k: 'empty', text: 'Tap ➕ Add and put in something new.', done: false }, { k: 'look', text: 'Tap Design, then Colours & style. Keep it dark, or make it bright and bubbly.', done: false }, { k: 'try', text: 'Press “Try my app” and use it like a real app.', done: false }, { k: 'share', text: 'Press Share so your class can open it.', done: false }]);
   openEditor('help');
   say(`Here is ${name}! ${W.emoji} I put in ${feats.map(f => f.label.toLowerCase()).join(', ')}. They already work. Try them!`);
   say(`Follow the steps above, one at a time. You can also type to me, like “make the buses bigger” or “add a timer”.`);
