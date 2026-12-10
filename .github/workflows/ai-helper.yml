@@ -97,5 +97,10 @@ jobs:
             -d '{"device":"check-after-publish","mode":"page","what":"coding courses near me","appName":"Check","look":{"theme":"pulse","dark":true},"where":{"lat":47.655,"lon":-122.308,"tz":"America/Los_Angeles"}}')
           echo "$C" | jq -c '{title, reply, searched, n: (.html | length)}'
           echo "$C" | jq -e '.searched >= 1' > /dev/null || echo "::warning::The AI did not search the web for courses near me."
+          # The App Store check answers (its schema must stay small enough for the API)
+          AS=$(curl -sS -m 90 -X POST "$URL/store" -H 'Content-Type: application/json' \
+            -d '{"device":"check-after-publish","app":{"name":"Pokemon Timer","theme":"pulse","pages":[{"id":"home","title":"Home","boxes":[{"id":"a1","type":"timer","secs":60,"w":2,"rows":1}]}]},"answers":{"who":"everyone"}}')
+          echo "$AS" | jq -c '{error, verdict, n: (.issues | length)}'
+          echo "$AS" | jq -e '.verdict' > /dev/null
           G=$(curl -sS -m 30 -X POST "$URL/feed" -H 'Content-Type: application/json' -d '{"device":"check-after-publish","kind":"get","url":"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"}')
           echo "$G" | jq -c '{ok, type, games: (.body.events | length)}'
