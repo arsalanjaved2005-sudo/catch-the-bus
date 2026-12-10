@@ -58,6 +58,8 @@ const BUILD_SCHEMA = {
   }
 };
 
+// Only the fixes the App Store check makes: all of the builder's changes together make the API refuse the schema as too large.
+const STORE_OPS = OP_SHAPES.filter(s => ['add', 'change', 'remove', 'move', 'addPage', 'addReadyPage', 'name'].includes(s.properties.op.enum[0]));
 // The App Store check: a verdict, the problems in plain words, the fixes, and the store listing.
 const STORE_SCHEMA = {
   type: 'object', additionalProperties: false,
@@ -66,7 +68,7 @@ const STORE_SCHEMA = {
     verdict: { type: 'string', enum: ['ready', 'changes', 'blocked'] },
     summary: str,
     issues: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['rule', 'title', 'why', 'who', 'fix'], properties: { rule: str, title: str, why: str, who: { type: 'string', enum: ['ai', 'you'] }, fix: str } } },
-    ops: { type: 'array', items: { anyOf: OP_SHAPES } },
+    ops: { type: 'array', items: { anyOf: STORE_OPS } },
     listing: { type: 'object', additionalProperties: false, required: ['name', 'subtitle', 'description', 'keywords', 'category', 'age'], properties: { name: str, subtitle: str, description: str, keywords: str, category: str, age: str } }
   }
 };

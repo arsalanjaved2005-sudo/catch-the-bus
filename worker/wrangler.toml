@@ -21,7 +21,7 @@ TOTAL_PER_DAY = "3000"    # everything together, protects the bill
 CODE_MODEL = "claude-opus-5-5"   # writes the code. Cheaper: "claude-sonnet-5-5" (about half) or "claude-haiku-5-5" (about 1/40, weaker code)
 EDIT_MODEL = "claude-sonnet-5-5"   # small changes to a box that is already there: faster and about half the cost
 CODE_EFFORT = "low"              # how hard it thinks: low, medium or high (higher = better code, costs more)
-MAKE_PER_DEVICE = "15"           # new boxes, pages, changes and fixes per phone or laptop per day
+MAKE_PER_DEVICE = "40"           # new boxes, pages, changes and fixes per phone or laptop per day
 MAKE_TOTAL_PER_DAY = "300"       # for everyone together, protects the bill
 MAKE_SEARCHES = "3"              # web searches allowed in one make
 
