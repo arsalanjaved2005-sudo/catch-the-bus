@@ -266,7 +266,7 @@ const EditPanel = {
       ${t.do === 'pop' ? `<label class="wF"><span>Pop-up words</span><textarea data-tap="text" rows="2" maxlength="300">${esc(t.text)}</textarea></label>` : ''}
       ${t.do === 'link' ? `<label class="wF"><span>Web address</span><input data-tap="url" value="${esc(t.url)}" placeholder="https://…" inputmode="url"></label>` : ''}
       ${x.type === 'sticker' || x.type === 'space' ? '' : `<p class="wH">Colour</p><div class="wSw"><button type="button" data-c="" class="none" aria-label="No colour">✕</button>${['#4cc9f0', '#3ddc97', '#ffd23f', '#ff8a5b', '#ff5d8f', '#a99bff', ...SWATCH].map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-pressed="${x.color === c}" aria-label="Colour"></button>`).join('')}</div>`}
-      <p class="wH">Style</p>${segHtml('st', [['', 'Solid'], ['glass', 'Glass'], ['grad', 'Gradient'], ['outline', 'Outline'], ['clear', 'No box']], x.st)}
+      <p class="wH">Style</p>${segHtml('st', [['', 'No box'], ['solid', 'Box'], ['glass', 'Glass'], ['grad', 'Gradient'], ['outline', 'Outline']], x.st === 'clear' ? '' : x.st)}
       <p class="wH">Size</p><div class="wSeg wrap" data-seg="size">${sizes.map(([l, w, h]) => `<button type="button" data-w="${w}" data-h="${h}" aria-pressed="${wOf(x) === w && hOf(x) === h}">${l}</button>`).join('')}</div>
       <p class="wH">Spacing</p>${segHtml('pad', [['tight', 'Tight'], ['', 'Normal'], ['roomy', 'Roomy']], x.pad)}
       <p class="wH">Corners</p>${segHtml('rad', [['sq', 'Sharp'], ['', 'Normal'], ['round', 'Round']], x.rad)}

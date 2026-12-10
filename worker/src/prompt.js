@@ -81,7 +81,7 @@ BOX TYPES and their settings (props). Only use these.
 - empty: an empty box to fill later
 
 ANY BOX can also have these props, to make it look and act how the student wants:
-- color: its colour. st: style ("" solid, "glass", "grad" gradient, "outline", "clear" no box). pad: spacing ("tight", "" normal, "roomy"). rad: corners ("sq" sharp, "" normal, "round"). anim: animation ("", "pop", "bounce", "glow", "float").
+- color: its colour. st: style ("" no box: sits right on the page, the usual look; "solid" a card behind it, "glass", "grad" gradient, "outline"). pad: spacing ("tight", "" normal, "roomy"). rad: corners ("sq" sharp, "" normal, "round"). anim: animation ("", "pop", "bounce", "glow", "float").
 - tap: what happens when someone taps the box in the app, an object {"do": ..., "to": ..., "text": ..., "url": ...}. do is "page" (go to page "to", a page id or your new page's id), "own" (a HIDDEN PAGE that only this box opens: not in the tabs or swipes, with a Back button; it is made for you, then you can add boxes to it with page = its title), "full" (shows the box full screen), "pop" (shows a pop-up with "text"), or "link" (opens "url", must start with https://).
   Example: "a ring of how much of Earth is water that opens the Oceans page when tapped" = addPage {name "Oceans", id "p1"}, then add ring with props {"label": "Water", "value": 71, "unit": "%", "sub": "of Earth is water", "emoji": "💧", "tap": {"do": "page", "to": "p1"}}.
 Pages: people can swipe sideways between pages in the finished app. Tapping a box with tap "own" opens its own screen that is not in the swipes.
