@@ -13,6 +13,12 @@ Status: ✅ approved · ✏️ approved with changes · ⏳ waiting for review
 | 3 | 47–63 | `save`, `allApps`, `recentApps` | Your app saves itself; your apps show under "Keep building" | ✅ Dec 9 |
 | 4 | 64–72 | `checkpoint`, `undo` | Undo button, Ctrl/Cmd+Z and "undo" take back the last change | ✅ Dec 9 |
 
+## site/builder/custom.js
+
+| Batch | Functions | Feature | Status |
+|---|---|---|---|
+| PR 35 | sandbox pick mode (`pick`, `show`, `path` and their listeners), `inst.picked(d)`, `partName`, the 🎯 "part" bar button, picked part added in `Custom.make` | Change one part of an AI-made box (builder only, not shared apps) | ✅ Dec 10, merged |
+
 ## Notes for later (not built yet)
 
 - **Batch 1, `TAP`:** arsalan: the tap tips ("Tap here and tell me what goes in it…") could look better and feel more human. Make them more aesthetic and friendly.
