@@ -45,3 +45,6 @@
 /* Free design shows the AI's boxes too */
 .fxW .s-custom .cxBar{display:none}
 .cxFull .cxBar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.cxFull .cxBar>*{flex:none}
+/* 🎯 Change one part: the clear sheet lifts so the person can point at a part inside the box */
+.cxPick .cxShield{display:none}
+.cxPick .cxFrame{box-shadow:0 0 0 2px var(--focus,#5ac8fa)}
