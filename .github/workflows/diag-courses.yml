@@ -1,0 +1,22 @@
+name: tmp check store
+on:
+  workflow_dispatch:
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: worker
+      - working-directory: worker
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY" > .dev.vars
+          npx wrangler dev --port 8787 > dev.log 2>&1 &
+          for i in $(seq 1 30); do curl -s localhost:8787/ && break; sleep 2; done; echo
+          APP='{"name":"Pokemon Timer","theme":"pulse","pal":"mono","currentPage":"home","selectedBox":null,"pages":[{"id":"home","title":"Home","boxes":[{"id":"a1","type":"hero","title":"Pokemon Timer","w":4,"rows":1},{"id":"a2","type":"timer","secs":60,"w":2,"rows":1}]}]}'
+          curl -sS -m 120 -w '\nHTTP %{http_code} %{time_total}s\n' -X POST localhost:8787/store -H 'Content-Type: application/json' -d "{\"device\":\"x\",\"app\":$APP,\"answers\":{\"who\":\"everyone\",\"account\":\"no\",\"own\":\"yes\"}}" | jq -c '{error, verdict, summary, issues: [.issues[]?.title], ops: [.ops[]?.op], name: .listing.name}' 2>/dev/null || true
+          rm .dev.vars
