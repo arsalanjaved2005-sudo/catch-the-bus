@@ -498,6 +498,20 @@ button svg{width:18px;height:18px;flex:none}
 .s-button{align-items:center}
 .s-empty[data-w="1"] .fillChips,.s-empty[data-w="1"] p span,.s-empty[data-w="2"] p span{display:none}
 .s-empty p span{display:block}
+/* Put it anywhere: once every box has its spot the grid turns off and boxes sit where they were put (builder.js Screen.place) */
+.appGrid{position:relative}
+.appGrid.freeLay{display:block}
+.freeLay>.sec{position:absolute;box-sizing:border-box}
+.freeLay>.s-map,.freeLay>.s-image{--mh:var(--bh)!important;height:var(--bh)}
+.mode-edit .freeLay>.sec.sel{touch-action:none}
+.freeLay>.sec.dragging{opacity:.85;z-index:30}
+.snapG{position:absolute;z-index:40;background:#ff4fd8;pointer-events:none}
+.snapG.v{top:0;bottom:0;width:1px}.snapG.h{left:0;right:0;height:1px}
+/* Clean page: no card, border or grey behind a box unless the student picks a Box style */
+.screen .sec.card:not([data-st]):not(.tinted){background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.screen .sec.card:not([data-st]):not(.tinted)::after{display:none}
+.blankHint{position:absolute;left:0;right:0;display:grid;gap:6px;place-content:center;min-height:300px;width:100%;background:none;border:0;color:var(--sInk);font:inherit;cursor:pointer}
+.blankHint b{font-size:16px}.blankHint span{font-size:13px;color:var(--sDim)}
 .s-empty[data-w="1"],.s-empty[data-w="2"]{padding:10px 6px}
 .s-empty[data-w="1"] p,.s-empty[data-w="2"] p{font-size:12px;margin:0}
 .s-empty[data-w="2"] .fillChips button{min-height:30px;padding:0 8px;font-size:12px}
