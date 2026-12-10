@@ -4,6 +4,9 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 
+[observability]
+enabled = true   # keeps request logs (with errors) in Cloudflare > Workers > app-builder-ai > Logs
+
 [vars]
 MODEL = "claude-haiku-5-5"
 ALLOWED_ORIGINS = "https://arsalanjaved2005-sudo.github.io"
@@ -16,6 +19,7 @@ PER_NETWORK = "1500"      # per internet connection (a whole school can share on
 TOTAL_PER_DAY = "3000"    # everything together, protects the bill
 # "Make it yourself": the AI writes its own box or whole page (and can search the web first).
 CODE_MODEL = "claude-opus-5-5"   # writes the code. Cheaper: "claude-sonnet-5-5" (about half) or "claude-haiku-5-5" (about 1/40, weaker code)
+EDIT_MODEL = "claude-sonnet-5-5"   # small changes to a box that is already there: faster and about half the cost
 CODE_EFFORT = "low"              # how hard it thinks: low, medium or high (higher = better code, costs more)
 MAKE_PER_DEVICE = "15"           # new boxes, pages, changes and fixes per phone or laptop per day
 MAKE_TOTAL_PER_DAY = "300"       # for everyone together, protects the bill

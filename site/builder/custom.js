@@ -15,7 +15,9 @@
   const ROW = 150, GAP = 10;                 // a box row is about this tall in the sandbox
   const errs = new Map();                    // box id -> the last error its code showed (not saved)
   const busy = new Set();                    // box ids the AI is working on right now
+  const steps = new Map();                   // box id -> what the box's waiting card says right now
   const frames = new Map();                  // iframe window -> { id, scr }
+  const parts = new Map();                   // box id -> the part the person picked to change (not saved)
   const inEditor = () => typeof state !== 'undefined' && !!state && typeof editor !== 'undefined';
   const fx = id => (typeof findSec === 'function' && findSec(id)) || null;
 
@@ -23,14 +25,28 @@
   const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob: https:; media-src data: blob: https:; connect-src 'none'; form-action 'none'";
   function bridge(id, data, size, page) {
     return `(function(){var ID=${JSON.stringify(id)},P=parent,n=0,wait={};
-function send(t,d){return new Promise(function(ok,no){var k=++n;wait[k]={ok:ok,no:no};P.postMessage({cx:ID,t:t,k:k,d:d},'*');setTimeout(function(){if(wait[k]){delete wait[k];no(new Error('No answer'))}},45000)})}
-addEventListener('message',function(e){var m=e.data;if(!m||m.cxr==null||e.source!==P)return;var w=wait[m.cxr];if(!w)return;delete wait[m.cxr];m.ok?w.ok(m.data):w.no(new Error(m.err||'Could not get it'))});
+function send(t,d,ms){return new Promise(function(ok,no){var k=++n;wait[k]={ok:ok,no:no};P.postMessage({cx:ID,t:t,k:k,d:d},'*');setTimeout(function(){if(wait[k]){delete wait[k];no(new Error('No answer'))}},ms||45000)})}
+addEventListener('message',function(e){var m=e.data;if(m&&m.cxp!=null&&e.source===P)return pick(m.cxp);if(!m||m.cxr==null||e.source!==P)return;var w=wait[m.cxr];if(!w)return;delete wait[m.cxr];m.ok?w.ok(m.data):w.no(new Error(m.err||'Could not get it'))});
 var sv=null;window.box={data:${JSON.stringify(data || {}).replace(/</g, '\\u003c')},size:${JSON.stringify(size)},page:${page ? 'true' : 'false'},
 save:function(o){this.data=o;clearTimeout(sv);sv=setTimeout(function(){P.postMessage({cx:ID,t:'save',d:o},'*')},200)},
-where:function(){return send('where')},get:function(u){return send('get',String(u))},feed:function(k,o){return send('feed',{kind:k,opts:o||{}})},ask:function(q){return send('ask',String(q))}};
+where:function(){return send('where')},get:function(u){return send('get',String(u))},feed:function(k,o){return send('feed',{kind:k,opts:o||{}})},ask:function(q){return send('ask',String(q))},
+readPdf:function(f){return new Promise(function(ok,no){if(!f||!/pdf$/i.test(f.type||f.name))return no(new Error('Pick a PDF file'));if(f.size>4e6)return no(new Error('That PDF is too big (4 MB max)'));var r=new FileReader();r.onload=function(){ok(send('pdf',r.result,130000))};r.onerror=function(){no(new Error('Could not open that file'))};r.readAsDataURL(f)})}};
 var errs=0;function report(m){if(errs++<3)P.postMessage({cx:ID,t:'err',d:String(m).slice(0,300)},'*')}
 addEventListener('error',function(e){if(e.target&&e.target!==window&&e.target.tagName)return;report((e.message||'Something broke')+(e.lineno?' (line '+(e.lineno-1)+')':''))},true);
 addEventListener('unhandledrejection',function(e){var r=e.reason;if(r&&/No answer|Could not get|limit|offline/i.test(r.message||''))return;report('Promise: '+(r&&r.message||r))});
+// Pick a part: hover (or tap on a phone) shows a blue frame round a part; a click picks it and tells the builder which part.
+var pk=0,hl=null;
+function pick(on){pk=!!on;if(!hl){hl=document.createElement('div');hl.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;border:3px solid #5ac8fa;border-radius:6px;background:rgba(90,200,250,.12);display:none';document.documentElement.appendChild(hl)}hl.style.display='none';document.documentElement.style.cursor=pk?'crosshair':''}
+function show(el){var r=el.getBoundingClientRect();Object.assign(hl.style,{display:'block',left:r.left-3+'px',top:r.top-3+'px',width:r.width+6+'px',height:r.height+6+'px'})}
+// where the part sits, like "div.card > button:nth-of-type(2)", so the AI can find it in its code
+function path(el){var p=[];while(el&&el!==document.body&&p.length<5){var s=el.tagName.toLowerCase(),sib=[].filter.call(el.parentNode.children,function(c){return c.tagName===el.tagName});if(el.id)s+='#'+el.id;else if(el.classList[0])s+='.'+el.classList[0];if(sib.length>1)s+=':nth-of-type('+(sib.indexOf(el)+1)+')';p.unshift(s);el=el.parentElement}return p.join(' > ')}
+var real=function(t){return t&&t.nodeType===1&&t!==document.body&&t!==document.documentElement&&t!==hl};
+addEventListener('mouseover',function(e){if(pk&&real(e.target))show(e.target)},true);
+// while picking, the box's own buttons don't run: the first tap or click only picks
+['pointerdown','mousedown'].forEach(function(t){addEventListener(t,function(e){if(pk){e.preventDefault();e.stopImmediatePropagation()}},true)});
+addEventListener('click',function(e){if(!pk)return;e.preventDefault();e.stopImmediatePropagation();var t=e.target;if(!real(t))return;show(t);pk=0;document.documentElement.style.cursor='';
+P.postMessage({cx:ID,t:'pick',d:{tag:t.tagName.toLowerCase(),text:(t.innerText||t.alt||t.placeholder||t.getAttribute('aria-label')||'').trim().slice(0,60),path:path(t),html:t.outerHTML.slice(0,150)}},'*')},true);
+addEventListener('keydown',function(e){if(pk&&e.key==='Escape'){pick(0);P.postMessage({cx:ID,t:'pick',d:null},'*')}},true);
 window.alert=function(m){console.log(m)};window.confirm=function(){return true};window.prompt=function(){return ''};
 addEventListener('load',function(){setTimeout(function(){var b=document.body;if(b&&!b.innerText.trim()&&!b.querySelector('canvas,svg,img,video,button,input'))report('The box is blank: nothing showed up');P.postMessage({cx:ID,t:'ready'},'*')},400)});
 })();`;
@@ -73,7 +89,7 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
       let d = {}; try { d = await r.json(); } catch {}
       if (!r.ok) throw Object.assign(new Error(d.error || 'http'), { code: d.error || 'http' });
       return d;
-    } catch (e) { if (!e.code) e.code = 'offline'; throw e; } finally { clearTimeout(t); }
+    } catch (e) { if (!e.code) e.code = e.name === 'AbortError' ? 'slow' : 'offline'; throw e; } finally { clearTimeout(t); }
   };
   addEventListener('message', async e => {
     const f = frames.get(e.source), m = e.data;
@@ -81,6 +97,7 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
     const reply = (ok, data, err) => { try { e.source.postMessage({ cxr: m.k, ok, data, err }, '*'); } catch {} };
     if (m.t === 'err') { errs.set(f.id, m.d); f.inst && f.inst.flag(); return; }
     if (m.t === 'ready') return;
+    if (m.t === 'pick') { f.inst.picked(m.d); return; }
     if (m.t === 'save') { keep(f.id, m.d); return; }
     try {
       if (m.t === 'where') return reply(true, await where());
@@ -92,12 +109,13 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
         const d = await aiPost('/feed', { kind: k, team: o.team, topic: o.topic, q: o.q, symbols: o.symbols, range: o.range, what: o.what, link: o.url || o.link });
         return reply(true, d);
       }
+      if (m.t === 'pdf') return reply(true, (await aiPost('/ask', { pdf: String(m.d), appName: state ? state.name : '' }, 125000)).answer);
       if (m.t === 'ask') {
         if (f.scr && f.scr.mode === 'edit') return reply(true, 'The AI answers here when you try your app.');
         const a = typeof AI !== 'undefined' && AI.ask ? await AI.ask('Answer the question in a friendly, short way for a kid.', String(m.d).slice(0, 400)) : 'The AI is not on here.';
         return reply(true, a);
       }
-    } catch (err) { reply(false, null, err.code === 'limit' ? 'limit: try again tomorrow' : 'offline'); }
+    } catch (err) { reply(false, null, err.code === 'limit' ? 'limit: try again tomorrow' : err.code === 'too_big' ? 'That file is too big' : 'offline'); }
   });
 
   // ----- the box type -----
@@ -115,11 +133,20 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
           el.classList.toggle('cxBusy', making); el.classList.toggle('cxFull', !!x.full);
           wait.hidden = !(making || !x.html);
           wait.querySelector('b').textContent = making ? (x.html ? 'Changing it…' : x.full ? 'Designing your page…' : 'Making your box…') : 'Nothing here yet';
-          wait.querySelector('small').textContent = making ? (x.web ? 'Looking things up and writing the code. This can take up to a minute.' : 'Writing the code. This takes a few seconds.') : 'Tell the AI helper what this box should do.';
+          wait.querySelector('small').textContent = making ? steps.get(x.id) || (x.web ? 'Looking things up and writing the code. This can take up to a minute.' : 'Writing the code. This takes a few seconds.') : 'Tell the AI helper what this box should do.';
           size();
           if (k !== key) { key = k; if (x.html) { ifr.srcdoc = doc(x, scr, L); errs.delete(x.id); } else ifr.removeAttribute('srcdoc'); }
           frames.set(ifr.contentWindow, { id: x.id, scr, inst });
           if (scr.mode === 'edit') tools();
+        },
+        // The sandbox says which part was picked (or null when picking was stopped with Esc).
+        picked(d) {
+          el.classList.remove('cxPick'); bar && (bar.dataset.sig = ''); tools();
+          if (!d || typeof d !== 'object') { parts.delete(x.id); return; }
+          const s = v => String(v ?? '').slice(0, 150); // the sandbox's code is the AI's: trust only short text
+          const p = { tag: s(d.tag).slice(0, 12), text: s(d.text).slice(0, 60), path: s(d.path), html: s(d.html) };
+          p.name = partName(p); parts.set(x.id, p);
+          Custom.askChange(x.id, p);
         },
         destroy() { ro && ro.disconnect(); frames.delete(ifr.contentWindow); }
       };
@@ -140,16 +167,20 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
             const a = b.dataset.a, xx = fx(x.id) || x;
             if (a === 'play') { el.classList.toggle('cxPlay'); b.textContent = el.classList.contains('cxPlay') ? '✋ Done' : '▶ Use it'; }
             if (a === 'change') Custom.askChange(xx.id);
+            // 🎯 Pick a part: lift the clear sheet and tell the sandbox to start (or stop) picking
+            if (a === 'part') { const on = !el.classList.contains('cxPick'); el.classList.remove('cxPlay'); el.classList.toggle('cxPick', on); ifr.contentWindow.postMessage({ cxp: on ? 1 : 0 }, '*'); bar.dataset.sig = ''; tools(); }
             if (a === 'fix') Custom.make({ id: xx.id, error: errs.get(xx.id) || 'It does not work right. Look for anything broken and fix it.' });
             if (a === 'fresh') Custom.make({ id: xx.id, refresh: true });
             if (a === 'back') Custom.older(xx.id);
           });
         }
         const xx = fx(x.id) || x, err = errs.get(xx.id), n = (xx.versions || []).length, making = busy.has(xx.id);
-        const sig = [!!err, n, xx.web, making, el.classList.contains('cxPlay')].join();
+        const picking = el.classList.contains('cxPick');
+        const sig = [!!err, n, xx.web, making, el.classList.contains('cxPlay'), picking].join();
         if (bar.dataset.sig === sig) return; bar.dataset.sig = sig;
         bar.innerHTML = making ? '' : (err ? `<span class="cxErr" title="${E(err)}">Something broke</span><button type="button" data-a="fix" class="cxGo">🩹 Fix it</button>` : '') +
-          `<button type="button" data-a="change">✨ Change it</button>` + (err ? '' : `<button type="button" data-a="fix">🩹 Fix it</button>`) +
+          `<button type="button" data-a="change">✨ Change it</button>` +
+          `<button type="button" data-a="part" title="Point at one part of the box, then say what to change in it">${picking ? '✋ Stop picking' : '🎯 Change one part'}</button>` + (err ? '' : `<button type="button" data-a="fix">🩹 Fix it</button>`) +
           (xx.web ? `<button type="button" data-a="fresh" title="Look the info up again">🔄 Update info</button>` : '') +
           (n ? `<button type="button" data-a="back" title="Go back to the version before">↶ Older</button>` : '') +
           `<button type="button" data-a="play">${el.classList.contains('cxPlay') ? '✋ Done' : '▶ Use it'}</button>`;
@@ -159,6 +190,9 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
       return inst;
     }
   };
+  // "the “Start” button", "the heading", "the picture": what the person sees in the AI box
+  const KIND = { button: 'button', a: 'link', img: 'picture', input: 'typing box', textarea: 'typing box', select: 'menu', ul: 'list', ol: 'list', li: 'list item', table: 'table', svg: 'drawing', canvas: 'drawing', p: 'text', span: 'text', label: 'text' };
+  const partName = p => { const k = /^h\d$/.test(p.tag) ? 'heading' : KIND[p.tag] || 'part'; return p.text ? `the “${p.text.slice(0, 30)}” ${k}` : `the ${k}`; };
   W.info.custom = { name: 'Your own box', e: '✨', d: 'A box the AI makes just for you', minCols: 1, fields: [['title', 'Name']] };
   W.defaults.custom = { title: 'Your own box', html: '' };
   W.minCols.custom = 1; W.sizes.custom = 4;
@@ -177,10 +211,12 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
     isCustom: id => { const x = id && fx(id); return !!(x && x.type === 'custom'); },
     errorOf: id => errs.get(id) || '',
     // Ask the AI helper to change a custom box: select it and put the cursor in the AI box.
-    askChange(id) {
+    // With a picked part, the AI box asks about that part; without one, any old pick is forgotten.
+    askChange(id, part) {
+      if (!part) parts.delete(id);
       if (typeof sel !== 'undefined') { sel = id; render(); }
       if (typeof openPanel === 'function') openPanel('aiSide', true);
-      const i = document.getElementById('askInput'); if (i) { i.placeholder = 'How should I change this box? (e.g. "make it blue")'; setTimeout(() => i.focus(), 80); }
+      const i = document.getElementById('askInput'); if (i) { i.placeholder = part ? `What should I change about ${part.name}?` : 'How should I change this box? (e.g. "make it blue")'; setTimeout(() => i.focus(), 80); }
     },
     older(id) {
       const x = fx(id); if (!x || !(x.versions || []).length) return;
@@ -214,6 +250,9 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
       } else {
         x = fx(opts.id); if (!x) { undoStack.pop(); return false; }
       }
+      // a picked part goes with this change only, and its blue frame comes off
+      const part = !isNew && opts.change && parts.get(x.id); parts.delete(x.id);
+      for (const [w, f] of frames) if (f.id === x.id) try { w.postMessage({ cxp: 0 }, '*'); } catch {}
       busy.add(x.id); glow.add(x.id); render(); save();
       const prev = { html: x.html || '', title: x.title };
       const text = opts.change || opts.what || x.what || '';
@@ -221,17 +260,22 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
       const place = wantsPlace ? await where() : null;
       const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })();
       const L = lookVars(editor);
+      const step = t => { steps.set(x.id, t); for (const f of frames.values()) if (f.id === x.id) f.inst.update(fx(x.id) || x); };
+      const t0 = Date.now(), tick = setInterval(() => { const n = Math.round((Date.now() - t0) / 1000); if (n >= 5) step(`Still working… ${n}s (bigger boxes can take a minute or two)`); }, 1000);
+      const req = {
+        mode: x.full ? 'page' : 'box', what: x.what || text, html: isNew ? '' : prev.html,
+        change: part ? `${String(opts.change).slice(0, 300)}\nOnly change this one part: ${part.name}, at "${part.path}" (its code starts: ${part.html}). Keep everything else exactly the same.` : opts.change || '', error: opts.error || '', refresh: !!opts.refresh,
+        w: x.w || 4, h: x.ht || 2, appName: state.name,
+        look: { theme: state.theme, dark: !!L.dark, accent: L.accent },
+        where: { ...(place || {}), tz },
+        history: state.chat.slice(-5).map(m => ({ who: m.who.split(' ')[0], text: m.text }))
+      };
       try {
-        const d = await aiPost('/make', {
-          mode: x.full ? 'page' : 'box', what: x.what || text, html: isNew ? '' : prev.html,
-          change: opts.change || '', error: opts.error || '', refresh: !!opts.refresh,
-          w: x.w || 4, h: x.ht || 2, appName: state.name,
-          look: { theme: state.theme, dark: !!L.dark, accent: L.accent },
-          where: { ...(place || {}), tz },
-          history: state.chat.slice(-5).map(m => ({ who: m.who.split(' ')[0], text: m.text }))
-        }, 170000);
+        const go = () => aiPost('/make', req, 300000); // the Worker may take 150s and retry once, so wait longer than that
+        // one quiet retry when the AI was busy or the line dropped, before telling the person
+        const d = await go().catch(e => ['busy', 'ai_error', 'offline', 'http'].includes(e.code) ? (step('The AI was busy, trying again…'), new Promise(ok => setTimeout(ok, 3000)).then(go)) : Promise.reject(e));
         if (typeof d.left === 'number') Custom.left = d.left;
-        busy.delete(x.id);
+        busy.delete(x.id); steps.delete(x.id); clearInterval(tick);
         const xx = fx(x.id);
         if (!xx) return false; // the box was deleted while the AI worked
         if (!d.html) { if (isNew) removeNew(xx); else render(); say(d.reply || "Hmm, that didn't work. Try saying it another way.", 'bot miss'); paintHow(); return false; }
@@ -250,16 +294,25 @@ addEventListener('load',function(){setTimeout(function(){var b=document.body;if(
         markDid && markDid('ai'); paintHow();
         return true;
       } catch (e) {
-        busy.delete(x.id);
+        busy.delete(x.id); steps.delete(x.id); clearInterval(tick);
         const xx = fx(x.id);
         if (isNew && xx) removeNew(xx); else render();
         if (e.code === 'limit') say("You've made all your own boxes for today. Tomorrow you get more! Ready-made boxes from ➕ Add still work.", 'bot miss');
         else if (e.code === 'not_set_up') say("Making your own box isn't switched on yet.", 'bot miss');
-        else say("I couldn't finish that one (the internet or the AI was too slow). Try again in a minute.", 'bot miss');
+        else say(MISS[e.code] || MISS.ai_error, 'bot miss');
         paintHow();
         return false;
       }
     }
+  };
+  // Say what really went wrong, so "too slow" isn't blamed for everything.
+  const MISS = {
+    slow: 'The AI took too long on that one. Try again, or ask for a smaller change.',
+    offline: "I couldn't reach the AI. Check the internet and try again.",
+    busy: 'The AI is very busy right now. Try again in a minute.',
+    ai_error: 'The AI had a hiccup. Try again in a minute.',
+    no_credit: "The AI is switched off for now (its account needs topping up). Ready-made boxes from ➕ Add still work.",
+    too_big: 'That box is too big for me to change. Try making a new, smaller box.'
   };
   function removeNew(x) {
     // take the waiting box back out (and its page, if we made one for it)
