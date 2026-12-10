@@ -50,3 +50,20 @@ jobs:
           print("Seattle hour", hr, "need", need)
           assert n > need, n
           PY
+
+  # Temporary: find the shape of Transit's API answers (removed once the bus code is written)
+  transit-probe:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Transit about buses near downtown Chicago
+        env:
+          KEY: ${{ secrets.TRANSIT_API_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::TRANSIT_API_KEY is not set"; exit 1; }
+          for path in "v3/public/nearby_routes?lat=41.8837&lon=-87.6289&max_distance=400" "v3/public/nearby_stops?lat=41.8837&lon=-87.6289&max_distance=300"; do
+            echo "== $path"
+            curl -sS -m 20 -w '\nHTTP %{http_code}\n' -H "apiKey: $KEY" "https://external.transitapp.com/$path" -o out.json || true
+            head -c 2500 out.json; echo
+            jq -c 'paths(scalars) | map(tostring) | join(".")' out.json 2>/dev/null | sed -E 's/\.[0-9]+\./.N./g' | sort -u | head -80
+          done
